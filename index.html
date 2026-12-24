@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070c">
+<title>设备噪声检测 · Noise Meter</title>
+<style>
+:root{
+  --bg:#05070c; --panel:#0b1119; --line:#172233; --line2:#22334a;
+  --txt:#cfe3f7; --dim:#5d7594; --dimmer:#3c4f68;
+  --cyan:#22d3ee; --green:#34d399; --amber:#fbbf24; --red:#fb5a5a;
+  --mono:"SFMono-Regular",Menlo,Consolas,"Roboto Mono","DejaVu Sans Mono",monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{
+  background:radial-gradient(1100px 560px at 50% -10%,#0d1a2b 0%,transparent 60%),var(--bg);
+  color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:14px;line-height:1.45;overflow-x:hidden;-webkit-font-smoothing:antialiased;
+}
+.app{max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 20px)}
+
+.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.logo{width:26px;height:26px;flex:none;border-radius:7px;border:1px solid var(--line2);background:linear-gradient(160deg,#0d1f2e,#08111a);display:grid;place-items:center}
+.logo i{display:block;width:12px;height:12px;border-radius:50%;border:1px solid var(--cyan);box-shadow:0 0 8px rgba(34,211,238,.5) inset}
+.brand b{font-size:13px;letter-spacing:.06em;font-weight:600;white-space:nowrap}
+.brand small{display:block;font-size:9px;letter-spacing:.16em;color:var(--dimmer);font-family:var(--mono)}
+.status{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.1em;color:var(--dim);font-family:var(--mono);white-space:nowrap}
+.dot{width:6px;height:6px;border-radius:50%;background:#2b3a4d;flex:none}
+.dot.live{background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 1.6s infinite}
+.dot.err{background:var(--red);box-shadow:0 0 8px var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;overflow:hidden}
+.card::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,rgba(255,255,255,.014) 0 1px,transparent 1px 3px)}
+.card>*{position:relative;z-index:1}
+.label{font-size:10px;letter-spacing:.16em;color:var(--dim);font-family:var(--mono);display:flex;align-items:center;gap:7px}
+.label::before{content:"";width:2px;height:9px;background:var(--cyan);border-radius:1px;flex:none}
+
+.main{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:12px;align-items:center}
+.big{display:flex;align-items:baseline;gap:7px;margin-top:6px;flex-wrap:nowrap}
+.big b{font-family:var(--mono);font-size:49px;line-height:1;letter-spacing:-.04em;font-weight:600;font-variant-numeric:tabular-nums;color:#e8f4ff;white-space:nowrap;flex:none}
+.big span{font-size:12px;color:var(--dim);font-family:var(--mono)}
+.zone{display:inline-flex;align-items:center;gap:6px;margin-top:9px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid;font-family:var(--mono)}
+.zone i{width:5px;height:5px;border-radius:50%;background:currentColor;display:block}
+.z-quiet{color:var(--green);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.08)}
+.z-norm{color:var(--cyan);border-color:rgba(34,211,238,.35);background:rgba(34,211,238,.08)}
+.z-noisy{color:var(--amber);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)}
+.z-harm{color:var(--red);border-color:rgba(251,90,90,.4);background:rgba(251,90,90,.1)}
+
+.vwrap{position:relative;height:120px;border:1px solid var(--line2);border-radius:7px;background:#070c14;overflow:hidden}
+.vfill{position:absolute;left:0;right:0;bottom:0;height:0%;background:linear-gradient(0deg,var(--green) 0,var(--cyan) 45%,var(--amber) 74%,var(--red) 100%);transition:height .06s linear}
+.vwrap .zline{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.13)}
+.vwrap .zline b{position:absolute;left:3px;font-size:8px;color:var(--dim);font-family:var(--mono);font-weight:400;line-height:1;top:-5px}
+.peakline{position:absolute;left:0;right:0;height:2px;background:#fff;opacity:.85;transition:bottom .18s ease}
+#vlabels{display:flex;justify-content:space-between;font-size:9px;color:var(--dimmer);font-family:var(--mono);margin-top:4px}
+
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.m{padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:#080e17;min-width:0}
+.m u{display:block;font-size:9px;letter-spacing:.13em;color:var(--dim);text-decoration:none;font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m b{display:block;font-family:var(--mono);font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:3px;color:#dcefff}
+.m b em{font-size:10px;font-style:normal;color:var(--dim);margin-left:2px;font-weight:400}
+
+.canvaswrap{position:relative;margin-top:8px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#060a11}
+canvas{display:block;width:100%}
+#spec{height:190px}
+#wave{height:70px}
+.ovl{position:absolute;top:7px;left:9px;font-family:var(--mono);font-size:9.5px;color:var(--dim);pointer-events:none}
+.readout{margin-left:auto;color:var(--cyan);font-family:var(--mono);font-size:10px;letter-spacing:.02em;white-space:nowrap}
+.ovl2{position:absolute;top:7px;right:9px;font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:right;pointer-events:none;line-height:1.5}
+
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.chip{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line2);background:#0a121c;font-size:11.5px;font-family:var(--mono);font-variant-numeric:tabular-nums;color:#b8d2ea}
+.chip i{width:6px;height:6px;border-radius:50%;background:var(--cyan);flex:none}
+.chip b{color:#eaf6ff;font-weight:600}
+.chip.warn i{background:var(--amber)}
+
+.src{margin-top:4px}
+.srcrow{display:grid;grid-template-columns:112px minmax(0,1fr) 38px;align-items:center;gap:9px;padding:5px 0}
+.srcrow .nm{font-size:11.5px;color:#a8c4dd;min-width:0}
+.bar{height:6px;border-radius:3px;background:#0e1a28;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,rgba(34,211,238,.35),var(--cyan));transition:width .16s ease}
+.srcrow .val{font-family:var(--mono);font-size:10.5px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+.srcrow.hot .nm{color:#eaf6ff}
+.srcrow.hot .bar i{background:linear-gradient(90deg,rgba(251,191,36,.4),var(--amber))}
+.srcrow.hot .val{color:var(--amber)}
+.srcrow.idle{opacity:.45}
+.srcrow .hint{display:block;font-size:9px;color:var(--dimmer);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srcrow .nm{display:block;line-height:1.25}
+
+.btns{display:flex;gap:8px;margin:10px 0 12px}
+button{flex:1;padding:12px;border-radius:9px;border:1px solid var(--line2);background:#0b1622;color:var(--txt);font-size:13px;font-family:var(--mono);cursor:pointer;transition:.15s;font-weight:500}
+button:hover:not(:disabled){border-color:var(--cyan);color:#fff}
+button:active:not(:disabled){transform:scale(.985)}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.primary{background:linear-gradient(180deg,#0e2637,#0a1a28);border-color:rgba(34,211,238,.5);color:#9aeaf5}
+button.danger{border-color:rgba(251,90,90,.45);color:#ff9b9b;background:linear-gradient(180deg,#221012,#170b0d)}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin-top:8px}
+.kv{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;font-family:var(--mono);padding:3px 0;border-bottom:1px dashed rgba(34,51,74,.6)}
+.kv span{color:var(--dim)}
+.kv b{color:#cfe3f7;font-weight:500;font-variant-numeric:tabular-nums}
+
+summary{cursor:pointer;font-size:11.5px;color:var(--dim);font-family:var(--mono);list-style:none;padding:2px 0}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";color:var(--cyan)}
+details[open] summary::before{content:"▾ "}
+/* 折叠时浏览器仍会把子元素计入滚动高度 → 用 display:none 彻底移除 */
+.doc{display:none}
+details[open] .doc{display:block;margin-top:7px;font-size:11.5px;color:#8fa9c4;line-height:1.7}
+.doc p{margin:0 0 7px}
+.doc code{font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:#0a1520;padding:1px 5px;border-radius:4px}
+.doc b{color:#bcd6ee}
+
+.err{margin-bottom:10px;padding:10px 12px;border:1px solid rgba(251,90,90,.4);background:rgba(251,90,90,.08);border-radius:9px;font-size:12px;color:#ffa8a8;line-height:1.6;display:none}
+.err.on{display:block}
+
+@media (max-width:420px){
+  .big b{font-size:46px}
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .main{grid-template-columns:1fr 78px;gap:9px}
+  .vwrap{height:104px}
+  .srcrow{grid-template-columns:80px 1fr 40px;gap:7px}
+  .grid2{grid-template-columns:1fr;gap:0}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="top">
+  <div class="brand">
+    <div class="logo"><i></i></div>
+    <div><b>设备噪声检测</b><small>ACOUSTIC NOISE ANALYZER</small></div>
+  </div>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">待机</span></div>
+</div>
+
+<div class="err" id="err"></div>
+
+<div class="card">
+  <div class="label">声压级 · SOUND PRESSURE LEVEL</div>
+  <div class="main">
+    <div>
+      <div class="big"><b id="db">--.-</b><span>dB(A)</span></div>
+      <div class="zone z-quiet" id="zone"><i></i><span id="zoneTxt">未启动</span></div>
+    </div>
+    <div>
+      <div class="vwrap">
+        <div class="vfill" id="vfill"></div>
+        <div class="peakline" id="peakline" style="bottom:0"></div>
+        <div class="zline" style="bottom:20%"><b>70</b></div>
+        <div class="zline" style="bottom:66%"><b>100</b></div>
+      </div>
+      <div id="vlabels"><span>40</span><span>120</span></div>
+    </div>
+  </div>
+  <div class="metrics">
+    <div class="m"><u>PEAK 峰值</u><b id="mPeak">--<em>dB</em></b></div>
+    <div class="m"><u>RMS 有效值</u><b id="mRms">--<em>dB</em></b></div>
+    <div class="m"><u>主频 FRQ</u><b id="mFreq">--<em>Hz</em></b></div>
+    <div class="m"><u>CREST 峰值因数</u><b id="mCrest">--<em>dB</em></b></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="label">频谱 · 1/3 OCTAVE · 20 Hz – 20 kHz<span class="readout" id="fv">F = 0 Hz</span></div>
+  <div class="canvaswrap">
+    <canvas id="spec"></canvas>
+  </div>
+  <div class="label" style="margin-top:14px">波形 · WAVEFORM</div>
+  <div class="canvaswrap">
+    <canvas id="wave"></canvas>
+    <div class="ovl">TIME DOMAIN</div>
+  </div>
+  <div class="chips" id="chipRow"></div>
+</div>
+
+<div class="card">
+  <div class="label">声源识别 · SOURCE PROFILE</div>
+  <div class="src" id="srcList"></div>
+</div>
+
+<div class="card">
+  <div class="label">统计 · MEASUREMENT</div>
+  <div class="grid2">
+    <div class="kv"><span>Leq 平均</span><b id="sLeq">-- dB</b></div>
+    <div class="kv"><span>Lmax 最大</span><b id="sMax">-- dB</b></div>
+    <div class="kv"><span>Lmin 最小</span><b id="sMin">-- dB</b></div>
+    <div class="kv"><span>时长</span><b id="sDur">00:00</b></div>
+    <div class="kv"><span>采样率</span><b id="sRate">-- Hz</b></div>
+    <div class="kv"><span>FFT 点数</span><b id="sFft">2048</b></div>
+  </div>
+</div>
+
+<div class="btns">
+  <button id="btnStart" class="primary">▶ 开始测量</button>
+  <button id="btnReset" disabled>↺ 清零</button>
+</div>
+
+<div class="card">
+  <details>
+    <summary>测量原理与方法</summary>
+    <div class="doc">
+      <p><b>不是标准声级计。</b>没有经校准的麦克风，也没有校准源。数值按「设备麦克风灵敏度未知」处理：用本机数字满刻度换算 <code>dBFS</code> 再估算 dB(A)，相对变化可信，绝对值仅供对比参考。</p>
+      <p>信号链：<code>getUserMedia</code>（关掉 AGC / 降噪）→ <code>AnalyserNode</code>（fftSize 2048，浏览器内置汉宁窗 FFT）→ 1/3 倍频程功率谱 → A 计权 → 能量求和 → dBFS → 叠加 <code>+94 dB SPL</code> 的假想满刻度偏置。</p>
+      <p>A 计权：<code>R_A(f) = 12194²·f⁴ / ((f²+20.6²)·√((f²+107.7²)(f²+737.9²))·(f²+12194²))</code>，每频点取 <code>10·log10(R_A)</code> 作为增益。</p>
+      <p>主频取功率谱最大值并按抛物线插值；<b>CREST</b> = 峰值 − RMS，用于区分稳态噪声与脉冲噪声。</p>
+      <p>用于判别的谱<b>不做计权</b>（A 计权会压掉高频，把白噪声的平坦性抹掉）；显示和 dB(A) 总量才用 A 计权。</p>
+      <p>声源识别是<b>启发式的</b>：按 1/3 倍频程能量分布、主频位置、谱平坦度（几何均值/算术均值）判定低频嗡声 / 空调风机 / 压缩机电机 / 人声 / 键盘敲击 / 电子报警 / 宽带噪声，输出的是相对占比，不是绝对结论。</p>
+      <p>页面切到后台时浏览器会冻结 <code>requestAnimationFrame</code>，此时改用定时器继续采样，所以锁屏放置也能持续计时统计。</p>
+    </div>
+  </details>
+</div>
+
+</div>
+<script>
+/* ============================================================
+   设备噪声检测 · 实时声学分析
+   麦克风 → AnalyserNode → A 计权 1/3 倍频程 → 声源启发式识别
+   ============================================================ */
+(function () {
+"use strict";
+
+var $ = function (id) { return document.getElementById(id); };
+var el = {
+  dot: $("dot"), statusText: $("statusText"), err: $("err"),
+  db: $("db"), zone: $("zone"), zoneTxt: $("zoneTxt"),
+  vfill: $("vfill"), peakline: $("peakline"),
+  mPeak: $("mPeak"), mRms: $("mRms"), mFreq: $("mFreq"), mCrest: $("mCrest"),
+  spec: $("spec"), wave: $("wave"), fv: $("fv"), chipRow: $("chipRow"),
+  srcList: $("srcList"),
+  sLeq: $("sLeq"), sMax: $("sMax"), sMin: $("sMin"), sDur: $("sDur"),
+  sRate: $("sRate"), sFft: $("sFft"),
+  btnStart: $("btnStart"), btnReset: $("btnReset")
+};
+
+/* ---------------- 常量 ---------------- */
+var BANDS = [25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400,
+             500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000,
+             6300, 8000, 10000, 12500, 16000];
+var NB = BANDS.length;
+var SPL_OFFSET = 94;      // 假定麦克风满刻度 ≈ 94 dB SPL
+var FMIN = 20, FMAX = 20000, LOGMIN = Math.log10(FMIN), LOGMAX = Math.log10(FMAX);
+var DB_MIN = 40, DB_MAX = 120;   // 竖条量程
+
+/* ---------------- 状态 ---------------- */
+var ctx = null, analyser = null, stream = null, srcNode = null;
+var running = false, startedAt = 0;
+var freqBuf = null, timeBuf = null;
+var bandGain = null, bandSpan = null, bandSmoothed = null;
+
+var peakDb = -Infinity, leqSum = 0, leqN = 0;
+var maxDb = -Infinity, minDb = Infinity, holdPeak = -Infinity;
+
+var smDb = 0, smPeak = 0, smRms = 0, smFreq = 0, smCrest = 0;
+
+/* ---------------- 画布 ---------------- */
+var specCv = el.spec, waveCv = el.wave;
+var specCtx = specCv.getContext("2d"), waveCtx = waveCv.getContext("2d");
+var specW = 0, specH = 0, waveW = 0, waveH = 0;
+
+function fitCanvas() {
+  var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  [ [specCv, specCtx], [waveCv, waveCtx] ].forEach(function (p) {
+    var cv = p[0], c = p[1];
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, Math.round(r.width * dpr));
+    var h = Math.max(1, Math.round(r.height * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  });
+  specW = specCv.getBoundingClientRect().width;
+  specH = specCv.getBoundingClientRect().height;
+  waveW = waveCv.getBoundingClientRect().width;
+  waveH = waveCv.getBoundingClientRect().height;
+}
+window.addEventListener("resize", function () { fitCanvas(); });
+
+/* ---------------- 频点分箱 + A 计权 ---------------- */
+function buildBands(sr, fftSize) {
+  var binHz = sr / fftSize;
+  var half = fftSize >> 1;
+  bandGain = new Float32Array(NB);
+  bandSpan = new Int32Array(NB * 2);
+  bandSmoothed = new Float32Array(NB);
+  for (var i = 0; i < NB; i++) {
+    var fc = BANDS[i];
+    var lo = (i === 0) ? fc / Math.pow(2, 1 / 6) : Math.sqrt(BANDS[i - 1] * fc);
+    var hi = (i === NB - 1) ? fc * Math.pow(2, 1 / 6) : Math.sqrt(fc * BANDS[i + 1]);
+    var b0 = Math.max(1, Math.round(lo / binHz));
+    var b1 = Math.min(half, Math.round(hi / binHz));
+    if (b1 < b0) b1 = b0;
+    bandSpan[i * 2] = b0; bandSpan[i * 2 + 1] = b1;
+
+    var f2 = fc * fc;
+    var num = 12194 * 12194 * f2 * f2;
+    var den = (f2 + 20.6 * 20.6) *
+              Math.sqrt((f2 + 107.7 * 107.7) * (f2 + 737.9 * 737.9)) *
+              (f2 + 12194 * 12194);
+    bandGain[i] = 10 * Math.log10(num / den);
+  }
+}
+
+/* ---------------- 声源模型 ---------------- */
+var SRC = [
+  { id: "hum",  name: "低频嗡声",  hint: "50/100Hz 变压器·电源" },
+  { id: "fan",  name: "空调 / 风机", hint: "100–315Hz 宽带" },
+  { id: "comp", name: "压缩机 / 电机", hint: "低频 + 谐波" },
+  { id: "voice",name: "人声 / 交谈",  hint: "300Hz–3kHz 共振峰" },
+  { id: "keys", name: "键盘 / 敲击",  hint: "2–8kHz 脉冲" },
+  { id: "alarm",name: "电子音 / 报警", hint: "窄带单频" },
+  { id: "broad",name: "宽带噪声",    hint: "沙沙 / 环境底噪" }
+];
+
+function nearestBand(hz) {
+  var best = 0, bd = 1e9;
+  for (var i = 0; i < NB; i++) {
+    var d = Math.abs(BANDS[i] - hz);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
+function scoreSources(lin, total, flatness, narrow, peakFreq) {
+  function band(hz) { return lin[nearestBand(hz)] || 0; }
+  var T = total || 1e-15;
+  var out = [];
+
+  var low5 = band(50) + band(63) + band(100);
+  var lowWide = band(100) + band(125) + band(160) + band(200) + band(250) + band(315);
+  var compB = band(80) + band(100) + band(125) + band(250) + band(500);
+  var voiceB = band(250) + band(315) + band(400) + band(500) + band(630) +
+               band(800) + band(1000) + band(1250) + band(1600) + band(2000) + band(2500);
+  var hiB = band(2000) + band(2500) + band(3150) + band(4000) + band(5000) +
+            band(6300) + band(8000);
+
+  /* 宽带程度：谱平坦度高 = 没有突出单频，宽带声源（底噪、风噪）本该占优。
+     高频段因对数分箱天然份额大，必须压掉，否则白噪声总被误判成"敲击"。 */
+  var isBroad = Math.max(0, Math.min(1, (flatness - 0.18) / 0.30)); // 0.18 以下不算宽带
+  var tonal = 1 - isBroad;      // 有调性（窄带）成分的权重
+  var hiShare = hiB / T;
+
+  var s;
+  s = Math.min(1, (low5 / T) * 2.4) * (0.35 + 0.65 * tonal);
+  out.push(["hum", s]);
+
+  s = Math.min(1, (lowWide / T) * 1.9) * (0.5 + 0.5 * tonal);
+  out.push(["fan", s]);
+
+  s = Math.min(1, (compB / T) * 1.7) * (0.45 + 0.55 * tonal);
+  out.push(["comp", s]);
+
+  // 人声：中频宽带共振峰。单个正弦（平坦度≈0）不该算人声
+  var voiceFlat = Math.max(0, Math.min(1, flatness / 0.22)); // 0.22 以上才当人声
+  s = Math.min(1, (voiceB / T) * 1.45) * (0.12 + 0.88 * voiceFlat);
+  out.push(["voice", s]);
+
+  // 敲击：需要"高频强" 且 "不是宽带"（脉冲噪声有调性/瞬态，白噪声不是）
+  s = Math.min(1, hiShare * 1.8) * (0.15 + 0.85 * tonal);
+  out.push(["keys", s]);
+
+  // 电子报警：必须是明显的窄带单频
+  s = Math.min(1, narrow * 1.2) * tonal;
+  out.push(["alarm", s]);
+
+  // 宽带噪声：平坦度主导
+  s = isBroad * (0.55 + 0.45 * Math.min(1, hiShare * 2));
+  out.push(["broad", s]);
+
+  // 依据主频位置做窄带倾向的加权（只对 tonal 类生效）
+  if (peakFreq > 0) {
+    var bonus = 0.10 * tonal;
+    for (var k = 0; k < out.length; k++) {
+      var id = out[k][0], sc = out[k][1];
+      if (id === "hum"   && peakFreq <= 130)  sc = Math.min(1, sc + bonus);
+      if (id === "voice" && peakFreq >= 250 && peakFreq <= 3200) sc = Math.min(1, sc + bonus);
+      if (id === "keys"  && peakFreq >= 1800) sc = Math.min(1, sc + bonus);
+      if (id === "alarm" && (peakFreq >= 500 && peakFreq <= 4000)) sc = Math.min(1, sc + bonus);
+      if (id === "fan"   && peakFreq >= 90 && peakFreq <= 400) sc = Math.min(1, sc + bonus);
+      out[k][1] = sc;
+    }
+  }
+  return out;
+}
+
+/* ---------------- 开始 / 停止 ---------------- */
+function showErr(msg) {
+  el.err.textContent = msg;
+  el.err.classList.add("on");
+}
+function hideErr() { el.err.classList.remove("on"); }
+
+function setStatus(text, cls) {
+  el.statusText.textContent = text;
+  el.dot.className = "dot" + (cls ? " " + cls : "");
+}
+
+function start() {
+  hideErr();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (location.protocol === "file:") {
+      showErr("当前是 file:// 方式打开的，浏览器禁止网页读取麦克风。请用 Minis 预览 / https 地址打开这个页面。");
+    } else {
+      showErr("此浏览器不支持麦克风采集（需要 HTTPS 或 localhost 环境）。");
+    }
+    return;
+  }
+  if (window.isSecureContext === false) {
+    showErr("当前页面不是安全上下文（需要 https），浏览器会拒绝麦克风。请换 https 地址打开。");
+    return;
+  }
+  el.btnStart.disabled = true;
+  setStatus("请求麦克风…");
+
+  navigator.mediaDevices.getUserMedia({
+    audio: {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      channelCount: 1
+    },
+    video: false
+  }).then(function (st) {
+    stream = st;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+    srcNode = ctx.createMediaStreamSource(stream);
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.55;
+    analyser.minDecibels = -110;
+    analyser.maxDecibels = -10;
+    srcNode.connect(analyser);
+    // 不连 destination → 不产生回声
+
+    freqBuf = new Float32Array(analyser.frequencyBinCount);
+    timeBuf = new Float32Array(analyser.fftSize);
+    buildBands(ctx.sampleRate, analyser.fftSize);
+
+    if (ctx.state === "suspended") { ctx.resume(); }
+
+    running = true;
+    startedAt = performance.now();
+    peakDb = -Infinity; leqSum = 0; leqN = 0;
+    maxDb = -Infinity; minDb = Infinity; holdPeak = -Infinity;
+    smDb = smPeak = smRms = smFreq = smCrest = 0;
+
+    el.btnStart.textContent = "■ 停止测量";
+    el.btnStart.classList.remove("primary");
+    el.btnStart.classList.add("danger");
+    el.btnStart.disabled = false;
+    el.btnReset.disabled = false;
+    el.sFft.textContent = analyser.fftSize;
+    el.sRate.textContent = Math.round(ctx.sampleRate) + " Hz";
+    setStatus("监测中", "live");
+
+    fitCanvas();
+    startLoop();
+  }).catch(function (e) {
+    el.btnStart.disabled = false;
+    setStatus("待机");
+    var m = String(e && e.name || e);
+    if (m === "NotAllowedError" || m === "SecurityError") {
+      showErr("麦克风权限被拒绝。请在浏览器设置中允许本站使用麦克风后重试。");
+    } else if (m === "NotFoundError") {
+      showErr("未找到可用的麦克风输入设备。");
+    } else if (m === "NotReadableError") {
+      showErr("麦克风被其他应用占用，请关闭占用程序后重试。");
+    } else {
+      showErr("无法启动采集：" + m);
+    }
+  });
+}
+
+function stop() {
+  running = false;
+  stopLoop();
+  if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+  if (ctx) { ctx.close(); ctx = null; }
+  analyser = null; srcNode = null;
+
+  el.btnStart.textContent = "▶ 开始测量";
+  el.btnStart.classList.add("primary");
+  el.btnStart.classList.remove("danger");
+  setStatus("已停止");
+  drawIdle();
+}
+
+/* ---------------- 工具 ---------------- */
+function fmt(v, d) {
+  if (!isFinite(v)) return "--";
+  return v.toFixed(d === undefined ? 1 : d);
+}
+function fmtHz(hz) {
+  if (!isFinite(hz) || hz <= 0) return "--";
+  if (hz >= 1000) return (hz / 1000).toFixed(2) + "k";
+  if (hz >= 100) return hz.toFixed(0);
+  return hz.toFixed(1);
+}
+function freqToX(f, w) {
+  var t = (Math.log10(Math.max(FMIN, Math.min(FMAX, f))) - LOGMIN) / (LOGMAX - LOGMIN);
+  return t * w;
+}
+
+var zoneClass = ["z-quiet", "z-norm", "z-noisy", "z-harm"];
+var zoneText = ["安静", "正常", "嘈杂", "有害级"];
+
+function setZone(v) {
+  var i = 0;
+  if (v >= 85) i = 3; else if (v >= 70) i = 2; else if (v >= 55) i = 1;
+  el.zone.className = "zone " + zoneClass[i];
+  el.zoneTxt.textContent = zoneText[i];
+}
+
+/* ---------------- 频谱绘制 ---------------- */
+function drawSpectrum(lin, peakFreq, raw) {
+  var w = specW, h = specH, c = specCtx;
+  if (!w || !h) return;
+
+  c.clearRect(0, 0, w, h);
+
+  var padB = 18, padT = 20;
+  var plotH = h - padB - padT;
+  var dBMin = -110, dBMax = -20;
+
+  /* 网格：dB 水平线 */
+  c.strokeStyle = "rgba(34,51,74,.55)";
+  c.lineWidth = 1;
+  c.font = "9px ui-monospace,Menlo,monospace";
+  c.fillStyle = "rgba(93,117,148,.85)";
+  for (var db = -100; db <= -20; db += 20) {
+    var y = padT + plotH * (1 - (db - dBMin) / (dBMax - dBMin));
+    c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(w, y + 0.5); c.stroke();
+    // 刻度画在右侧，避开左上角的标题 overlay
+    c.fillText(db + "dB", w - 30, y - 3);
+  }
+
+  /* 网格：频率竖线 */
+  var marks = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+  c.fillStyle = "rgba(93,117,148,.7)";
+  for (var mi = 0; mi < marks.length; mi++) {
+    var x = freqToX(marks[mi], w);
+    c.beginPath(); c.moveTo(x + 0.5, padT); c.lineTo(x + 0.5, h - padB); c.strokeStyle = "rgba(34,51,74,.4)"; c.stroke();
+    var lbl = marks[mi] >= 1000 ? (marks[mi] / 1000) + "k" : String(marks[mi]);
+    c.fillText(lbl, Math.min(x + 2, w - 22), h - 6);
+  }
+
+  /* 连续包络：按像素列插值对数频率轴 */
+  var plotTop = padT, plotBot = h - padB;
+  function bandDbAt(f) {
+    // 在对数频率上线性插值相邻 1/3 倍频程中心
+    if (f <= BANDS[0]) { var v0 = lin[0]; return v0 > 0 ? 10 * Math.log10(v0) : dBMin; }
+    if (f >= BANDS[NB - 1]) { var vn = lin[NB - 1]; return vn > 0 ? 10 * Math.log10(vn) : dBMin; }
+    for (var i = 1; i < NB; i++) {
+      if (f <= BANDS[i]) {
+        var f0 = BANDS[i - 1], f1 = BANDS[i];
+        var t = (Math.log(f) - Math.log(f0)) / (Math.log(f1) - Math.log(f0));
+        var a0 = lin[i - 1] > 0 ? 10 * Math.log10(lin[i - 1]) : dBMin;
+        var a1 = lin[i] > 0 ? 10 * Math.log10(lin[i]) : dBMin;
+        return a0 + (a1 - a0) * t;
+      }
+    }
+    return dBMin;
+  }
+
+  // 填充路径（上边沿）
+  var pts = [];
+  for (var x = 0; x <= w; x += 1) {
+    var f = Math.pow(10, LOGMIN + (LOGMAX - LOGMIN) * (x / w));
+    var d = bandDbAt(f);
+    if (d < dBMin) d = dBMin;
+    if (d > dBMax) d = dBMax;
+    var frac = (d - dBMin) / (dBMax - dBMin);
+    pts.push([x, plotBot - frac * plotH]);
+  }
+
+  // 渐变填充（整体渐变：底部青色→顶部红色）
+  var g = c.createLinearGradient(0, plotBot, 0, plotTop);
+  g.addColorStop(0.00, "rgba(34,211,238,.10)");
+  g.addColorStop(0.45, "rgba(34,211,238,.34)");
+  g.addColorStop(0.72, "rgba(251,191,36,.42)");
+  g.addColorStop(1.00, "rgba(251,90,90,.55)");
+
+  c.beginPath();
+  c.moveTo(0, plotBot);
+  for (var p = 0; p < pts.length; p++) c.lineTo(pts[p][0], pts[p][1]);
+  c.lineTo(w, plotBot);
+  c.closePath();
+  c.fillStyle = g;
+  c.fill();
+
+  // 上边沿线
+  c.beginPath();
+  for (var q = 0; q < pts.length; q++) {
+    if (q === 0) c.moveTo(pts[q][0], pts[q][1]); else c.lineTo(pts[q][0], pts[q][1]);
+  }
+  c.strokeStyle = "rgba(120,240,255,.95)";
+  c.lineWidth = 1.4;
+  c.stroke();
+
+  /* 主频标记 */
+  if (peakFreq > 0) {
+    var px = freqToX(peakFreq, w);
+    c.strokeStyle = "rgba(255,255,255,.75)";
+    c.lineWidth = 1;
+    c.setLineDash([3, 3]);
+    c.beginPath(); c.moveTo(px + 0.5, padT); c.lineTo(px + 0.5, h - padB); c.stroke();
+    c.setLineDash([]);
+  }
+}
+
+/* ---------------- 波形绘制 ---------------- */
+function drawWave() {
+  var w = waveW, h = waveH, c = waveCtx;
+  if (!w || !h) return;
+  c.clearRect(0, 0, w, h);
+
+  // 中线
+  c.strokeStyle = "rgba(34,51,74,.8)";
+  c.beginPath(); c.moveTo(0, h / 2 + 0.5); c.lineTo(w, h / 2 + 0.5); c.stroke();
+
+  if (!timeBuf || !running) return;
+
+  var n = timeBuf.length;
+  var step = n / w;
+  c.beginPath();
+  for (var x = 0; x < w; x++) {
+    var i = Math.floor(x * step);
+    var v = timeBuf[i] || 0;
+    v = Math.max(-1, Math.min(1, v));
+    var y = h / 2 - v * (h / 2 - 4);
+    if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
+  }
+  c.strokeStyle = "rgba(34,211,238,.9)";
+  c.lineWidth = 1;
+  c.stroke();
+}
+
+/* ---------------- 空闲态 ---------------- */
+function drawIdle() {
+  var w = specW, h = specH, c = specCtx;
+  if (w && h) {
+    c.clearRect(0, 0, w, h);
+    var zero = new Float32Array(NB);
+    drawSpectrum(zero, 0);
+  }
+}
+
+/* ---------------- 主循环 ---------------- */
+var lastFrame = 0, lastUiUpdate = 0;
+var rafId = 0, timerId = 0;
+
+/* 可见时用 rAF（省电、跟随刷新率）；页面进后台后 rAF 被冻结，
+   用定时器兜底继续采样，保证切换到别的 App 时数据不断。 */
+function startLoop() {
+  stopLoop();
+  lastFrame = 0;
+  rafId = requestAnimationFrame(loop);
+  timerId = setInterval(function () {
+    if (document.hidden) loop(performance.now());
+  }, 100);
+}
+function stopLoop() {
+  if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  if (timerId) { clearInterval(timerId); timerId = 0; }
+}
+
+function loop(ts) {
+  if (!running) return;
+  if (!document.hidden) rafId = requestAnimationFrame(loop);
+
+  var now = ts || performance.now();
+  if (now - lastFrame < 16) return;
+  var dt = (now - lastFrame) / 1000;
+  lastFrame = now;
+
+  analyser.getFloatFrequencyData(freqBuf);
+  analyser.getFloatTimeDomainData(timeBuf);
+
+  var sr = ctx.sampleRate;
+  var fftSize = analyser.fftSize;
+  var binHz = sr / fftSize;
+  var half = fftSize >> 1;
+
+  /* ---- 时域 ---- */
+  var peak = 0, sumSq = 0;
+  for (var i = 0; i < timeBuf.length; i++) {
+    var v = timeBuf[i];
+    var av = v < 0 ? -v : v;
+    if (av > peak) peak = av;
+    sumSq += v * v;
+  }
+  var rms = Math.sqrt(sumSq / timeBuf.length) || 1e-9;
+  var rmsDb = 20 * Math.log10(rms);
+  var peakDbNow = 20 * Math.log10(peak || 1e-9);
+  var crest = peakDbNow - rmsDb;
+
+  /* ---- 频域：1/3 倍频程 ---- */
+  /* 两套谱：
+     linA  = A 计权（用于 dB(A) 总量与频谱显示，符合人耳感受）
+     linU  = 未计权（用于平坦度 / 窄带度 / 声源占比，判据不能被人耳曲线污染） */
+  var linA = new Float32Array(NB);
+  var linU = new Float32Array(NB);
+  var totalA = 0, totalU = 0, maxU = 0, maxIdx = 0;
+  for (var b = 0; b < NB; b++) {
+    var pw = 0, b0 = bandSpan[b * 2], b1 = bandSpan[b * 2 + 1];
+    for (var k = b0; k <= b1; k++) {
+      var d = freqBuf[k];
+      if (d > -160) pw += Math.pow(10, d / 10);
+    }
+    var aw = pw * Math.pow(10, bandGain[b] / 10);
+    linA[b] = aw;
+    linU[b] = pw;
+    totalA += aw;
+    totalU += pw;
+    if (pw > maxU) { maxU = pw; maxIdx = b; }
+  }
+  var totalDb = totalA > 0 ? 10 * Math.log10(totalA) : -160;
+
+  /* ---- 平滑频带（显示用：A 计权谱 + 相邻频带加权 + 时间平滑） ---- */
+  var disp = new Float32Array(NB);
+  for (var j = 0; j < NB; j++) {
+    var e = linA[j] * 0.6;
+    if (j > 0) e += linA[j - 1] * 0.2;
+    if (j < NB - 1) e += linA[j + 1] * 0.2;
+    bandSmoothed[j] = bandSmoothed[j] * 0.72 + e * 0.28;
+    disp[j] = bandSmoothed[j];
+  }
+
+  /* ---- 主频 ---- */
+  var bi = 1, bv = -Infinity;
+  for (var q = 2; q < half; q++) {
+    if (freqBuf[q] > bv) { bv = freqBuf[q]; bi = q; }
+  }
+  var freq = bi * binHz;
+  if (bv > -160 && bi > 1 && bi < half - 1) {
+    var fl = freqBuf[bi - 1], fc = freqBuf[bi], fr = freqBuf[bi + 1];
+    var den = fl - 2 * fc + fr;
+    if (Math.abs(den) > 1e-9) {
+      var delta = 0.5 * (fl - fr) / den;
+      if (Math.abs(delta) < 1) freq = (bi + delta) * binHz;
+    }
+  }
+
+  /* ---- 谱平坦度（几何均值/算术均值）与窄带度：用未计权谱 ---- */
+  var arith = 0, logSum = 0;
+  for (var m = 0; m < NB; m++) {
+    var p = linU[m] + 1e-12;
+    arith += p; logSum += Math.log(p);
+  }
+  arith /= NB;
+  var geo = Math.exp(logSum / NB);
+  var flatness = arith > 0 ? Math.min(1, geo / arith) : 0;
+
+  var narrow = totalU > 0 ? linU[maxIdx] / totalU : 0;
+  var nbNeighbor = (maxIdx > 0 ? linU[maxIdx - 1] : 0) + (maxIdx < NB - 1 ? linU[maxIdx + 1] : 0);
+  var narrow2 = totalU > 0 ? Math.max(0, Math.min(1, (linU[maxIdx] - nbNeighbor) / totalU)) : 0;
+
+  /* ---- 声级 ---- */
+  var dba = totalDb + SPL_OFFSET;
+  if (!isFinite(dba) || dba < 0) dba = 0;
+
+  smDb = smDb === 0 ? dba : smDb + (dba - smDb) * 0.28;
+  smPeak = smPeak === 0 ? (peakDbNow + SPL_OFFSET) : smPeak + (peakDbNow + SPL_OFFSET - smPeak) * 0.12;
+  smRms = smRms === 0 ? (rmsDb + SPL_OFFSET) : smRms + (rmsDb + SPL_OFFSET - smRms) * 0.25;
+  var rawFreq = freq > 0 ? freq : 0;
+  smFreq = smFreq === 0 ? rawFreq : smFreq + (rawFreq - smFreq) * 0.22;
+  smCrest = smCrest === 0 ? crest : smCrest + (crest - smCrest) * 0.2;
+
+  /* ---- 统计 ---- */
+  if (smDb > maxDb) maxDb = smDb;
+  if (smDb < minDb) minDb = smDb;
+  leqSum += Math.pow(10, dba / 10);
+  leqN++;
+  if (smDb > holdPeak) holdPeak = smDb;
+  else holdPeak -= 6 * dt;   // 峰值保持以 6 dB/s 回落
+
+  /* ---- 绘制 ---- */
+  drawSpectrum(disp, smFreq);
+  drawWave();
+
+  /* ---- UI 更新（限流 ~15fps） ---- */
+  if (now - lastUiUpdate > 66) {
+    lastUiUpdate = now;
+
+    el.db.textContent = fmt(smDb, 1);
+    setZone(smDb);
+
+    var frac = (smDb - DB_MIN) / (DB_MAX - DB_MIN);
+    if (frac < 0) frac = 0;
+    if (frac > 1) frac = 1;
+    el.vfill.style.height = (frac * 100).toFixed(1) + "%";
+    var pk = (holdPeak - DB_MIN) / (DB_MAX - DB_MIN);
+    if (pk < 0) pk = 0;
+    if (pk > 1) pk = 1;
+    el.peakline.style.bottom = (pk * 100).toFixed(1) + "%";
+
+    el.mPeak.innerHTML = fmt(smPeak, 1) + "<em>dB</em>";
+    el.mRms.innerHTML = fmt(smRms, 1) + "<em>dB</em>";
+    el.mFreq.innerHTML = fmtHz(smFreq) + "<em>Hz</em>";
+    el.mCrest.innerHTML = fmt(smCrest, 1) + "<em>dB</em>";
+    el.fv.textContent = "F = " + fmtHz(smFreq) + " Hz";
+
+    updateChips(smDb, smFreq, flatness, narrow, smCrest);
+    updateSources(linU, totalU, flatness, narrow, smFreq);
+    updateStats();
+  }
+}
+
+/* ---------------- 顶部小标签 ---------------- */
+function updateChips(db, freq, flatness, narrow, crest) {
+  var chips = [];
+  chips.push({ t: "主频", v: fmtHz(freq) + " Hz" });
+  chips.push({ t: "谱平坦度", v: flatness.toFixed(2), warn: flatness < 0.25 });
+  chips.push({ t: "窄带度", v: narrow.toFixed(2), warn: narrow > 0.55 });
+  chips.push({ t: "峰值因数", v: crest.toFixed(1) + " dB", warn: crest > 18 });
+
+  var html = "";
+  for (var i = 0; i < chips.length; i++) {
+    html += '<div class="chip' + (chips[i].warn ? " warn" : "") + '"><i></i>' +
+            chips[i].t + ' <b>' + chips[i].v + '</b></div>';
+  }
+  el.chipRow.innerHTML = html;
+}
+
+/* ---------------- 声源列表 ---------------- */
+var srcInited = false;
+function initSources() {
+  if (srcInited) return;
+  srcInited = true;
+  var html = "";
+  for (var i = 0; i < SRC.length; i++) {
+    html += '<div class="srcrow" id="sr-' + SRC[i].id + '">' +
+              '<div class="nm">' + SRC[i].name + '<span class="hint">' + SRC[i].hint + '</span></div>' +
+              '<div class="bar"><i></i></div>' +
+              '<div class="val">0%</div>' +
+            '</div>';
+  }
+  el.srcList.innerHTML = html;
+}
+
+function updateSources(lin, total, flatness, narrow, freq) {
+  var scored = scoreSources(lin, total, flatness, narrow, freq);
+  var sum = 0;
+  for (var i = 0; i < scored.length; i++) sum += scored[i][1];
+  if (sum < 1e-9) sum = 1e-9;
+
+  var bestShare = 0, bestId = "";
+  for (var k = 0; k < scored.length; k++) {
+    var share = scored[k][1] / sum;
+    if (share > bestShare) { bestShare = share; bestId = scored[k][0]; }
+  }
+
+  for (var m = 0; m < scored.length; m++) {
+    var id = scored[m][0];
+    var row = $("sr-" + id);
+    if (!row) continue;
+    var s = scored[m][1] / sum;
+    var pct = Math.round(s * 100);
+    row.querySelector(".bar i").style.width = pct + "%";
+    row.querySelector(".val").textContent = pct + "%";
+    row.className = "srcrow" + (id === bestId ? " hot" : "") + (pct < 6 ? " idle" : "");
+  }
+}
+
+/* ---------------- 统计面板 ---------------- */
+function updateStats() {
+  if (leqN > 0) {
+    var leq = 10 * Math.log10(leqSum / leqN);
+    el.sLeq.textContent = fmt(leq, 1) + " dB";
+  }
+  el.sMax.textContent = fmt(maxDb, 1) + " dB";
+  el.sMin.textContent = fmt(minDb, 1) + " dB";
+
+  var sec = Math.floor((performance.now() - startedAt) / 1000);
+  var mm = String(Math.floor(sec / 60)).padStart(2, "0");
+  var ss = String(sec % 60).padStart(2, "0");
+  el.sDur.textContent = mm + ":" + ss;
+}
+
+/* ---------------- 重置 ---------------- */
+function reset() {
+  peakDb = -Infinity; leqSum = 0; leqN = 0;
+  maxDb = -Infinity; minDb = Infinity; holdPeak = -Infinity;
+  smDb = smPeak = smRms = smFreq = smCrest = 0;
+  startedAt = performance.now();
+  el.sLeq.textContent = "-- dB";
+  el.sMax.textContent = "-- dB";
+  el.sMin.textContent = "-- dB";
+  el.sDur.textContent = "00:00";
+  el.db.textContent = "--.-";
+  el.zoneTxt.textContent = running ? "测量中" : "未启动";
+  el.mPeak.innerHTML = "--<em>dB</em>";
+  el.mRms.innerHTML = "--<em>dB</em>";
+  el.mFreq.innerHTML = "--<em>Hz</em>";
+  el.mCrest.innerHTML = "--<em>dB</em>";
+  el.vfill.style.height = "0%";
+  el.peakline.style.bottom = "0%";
+}
+
+/* ---------------- 初始化 ---------------- */
+el.btnStart.addEventListener("click", function () {
+  if (running) stop(); else start();
+});
+el.btnReset.addEventListener("click", reset);
+
+// 首次布局
+window.addEventListener("load", function () {
+  fitCanvas();
+  initSources();
+  drawIdle();
+});
+fitCanvas();
+initSources();
+drawIdle();
+
+})();
+
+</script>
+</body>
+</html>
