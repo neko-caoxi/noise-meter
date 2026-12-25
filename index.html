@@ -2,219 +2,379 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#05070c">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#06080d">
 <title>设备噪声检测 · Noise Meter</title>
 <style>
 :root{
-  --bg:#05070c; --panel:#0b1119; --line:#172233; --line2:#22334a;
-  --txt:#cfe3f7; --dim:#5d7594; --dimmer:#3c4f68;
-  --cyan:#22d3ee; --green:#34d399; --amber:#fbbf24; --red:#fb5a5a;
+  --bg:#06080d; --panel:#0c1119; --panel2:#101825; --line:#1a2534; --line2:#26364b;
+  --txt:#d8e8f8; --dim:#6b839d; --dimmer:#3f5270;
+  --cyan:#2dd4ef; --green:#34d399; --amber:#fbbf24; --red:#fb6b6b; --violet:#a78bfa;
   --mono:"SFMono-Regular",Menlo,Consolas,"Roboto Mono","DejaVu Sans Mono",monospace;
+  --r:14px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0}
+html,body{margin:0;height:100%;overscroll-behavior:none}
 body{
-  background:radial-gradient(1100px 560px at 50% -10%,#0d1a2b 0%,transparent 60%),var(--bg);
+  background:var(--bg);
   color:var(--txt);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-  font-size:14px;line-height:1.45;overflow-x:hidden;-webkit-font-smoothing:antialiased;
+  font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased;
+  overflow:hidden;
 }
-.app{max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 20px)}
 
-.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.brand{display:flex;align-items:center;gap:9px;min-width:0}
-.logo{width:26px;height:26px;flex:none;border-radius:7px;border:1px solid var(--line2);background:linear-gradient(160deg,#0d1f2e,#08111a);display:grid;place-items:center}
-.logo i{display:block;width:12px;height:12px;border-radius:50%;border:1px solid var(--cyan);box-shadow:0 0 8px rgba(34,211,238,.5) inset}
-.brand b{font-size:13px;letter-spacing:.06em;font-weight:600;white-space:nowrap}
-.brand small{display:block;font-size:9px;letter-spacing:.16em;color:var(--dimmer);font-family:var(--mono)}
-.status{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.1em;color:var(--dim);font-family:var(--mono);white-space:nowrap}
+/* ============ 布局：整屏 flex，不滚动 ============ */
+.shell{
+  height:100dvh; height:100vh;
+  max-width:1180px;margin:0 auto;
+  padding:calc(env(safe-area-inset-top) + 8px) 10px calc(env(safe-area-inset-bottom) + 8px);
+  display:flex;flex-direction:column;gap:8px;
+}
+
+/* ---------- 顶栏 ---------- */
+.top{display:flex;align-items:center;gap:10px;flex:none}
+.logo{width:30px;height:30px;flex:none;border-radius:9px;border:1px solid var(--line2);
+  background:linear-gradient(150deg,#10263a,#0a1219);display:grid;place-items:center}
+.logo i{display:block;width:13px;height:13px;border-radius:50%;border:1.5px solid var(--cyan);
+  box-shadow:0 0 10px rgba(45,212,239,.55) inset}
+.title b{display:block;font-size:14px;letter-spacing:.05em;font-weight:600;white-space:nowrap}
+.title small{display:block;font-size:8.5px;letter-spacing:.16em;color:var(--dimmer);font-family:var(--mono)}
+.status{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.08em;
+  color:var(--dim);font-family:var(--mono);white-space:nowrap}
 .dot{width:6px;height:6px;border-radius:50%;background:#2b3a4d;flex:none}
-.dot.live{background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 1.6s infinite}
-.dot.err{background:var(--red);box-shadow:0 0 8px var(--red)}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.dot.live{background:var(--green);box-shadow:0 0 9px var(--green);animation:pulse 1.5s infinite}
+.dot.err{background:var(--red);box-shadow:0 0 9px var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.28}}
 
-.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;overflow:hidden}
-.card::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,rgba(255,255,255,.014) 0 1px,transparent 1px 3px)}
-.card>*{position:relative;z-index:1}
-.label{font-size:10px;letter-spacing:.16em;color:var(--dim);font-family:var(--mono);display:flex;align-items:center;gap:7px}
-.label::before{content:"";width:2px;height:9px;background:var(--cyan);border-radius:1px;flex:none}
-
-.main{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:12px;align-items:center}
-.big{display:flex;align-items:baseline;gap:7px;margin-top:6px;flex-wrap:nowrap}
-.big b{font-family:var(--mono);font-size:49px;line-height:1;letter-spacing:-.04em;font-weight:600;font-variant-numeric:tabular-nums;color:#e8f4ff;white-space:nowrap;flex:none}
-.big span{font-size:12px;color:var(--dim);font-family:var(--mono)}
-.zone{display:inline-flex;align-items:center;gap:6px;margin-top:9px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid;font-family:var(--mono)}
+/* ---------- 主读数（常驻，所有 tab 可见） ---------- */
+.hero{
+  flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;
+  padding:12px 14px;border-radius:var(--r);
+  background:linear-gradient(160deg,#101c2b 0%,var(--panel) 60%);
+  border:1px solid var(--line);position:relative;overflow:hidden;
+}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px)}
+.hero>*{position:relative;z-index:1}
+.reading{display:flex;align-items:baseline;gap:8px;min-width:0}
+.reading b{font-family:var(--mono);font-size:clamp(38px,10vw,54px);line-height:1;letter-spacing:-.04em;
+  font-weight:600;font-variant-numeric:tabular-nums;color:#eef8ff;white-space:nowrap}
+.reading span{font-size:11px;color:var(--dim);font-family:var(--mono);white-space:nowrap}
+.hero-sub{display:flex;align-items:center;gap:8px;margin-top:7px;flex-wrap:wrap}
+.zone{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+  font-size:10.5px;font-weight:600;letter-spacing:.04em;border:1px solid;font-family:var(--mono)}
 .zone i{width:5px;height:5px;border-radius:50%;background:currentColor;display:block}
-.z-quiet{color:var(--green);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.08)}
-.z-norm{color:var(--cyan);border-color:rgba(34,211,238,.35);background:rgba(34,211,238,.08)}
-.z-noisy{color:var(--amber);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)}
-.z-harm{color:var(--red);border-color:rgba(251,90,90,.4);background:rgba(251,90,90,.1)}
+.z-quiet{color:var(--green);border-color:rgba(52,211,153,.32);background:rgba(52,211,153,.08)}
+.z-norm{color:var(--cyan);border-color:rgba(45,212,239,.32);background:rgba(45,212,239,.08)}
+.z-noisy{color:var(--amber);border-color:rgba(251,191,36,.32);background:rgba(251,191,36,.08)}
+.z-harm{color:var(--red);border-color:rgba(251,107,107,.38);background:rgba(251,107,107,.1)}
+.delta{font-family:var(--mono);font-size:10.5px;color:var(--dim);white-space:nowrap}
+.delta b{color:var(--cyan);font-weight:600}
+/* 电平条 */
+.lvl{width:min(34vw,150px);height:10px;border-radius:5px;background:#0a141f;border:1px solid var(--line);
+  position:relative;overflow:hidden}
+.lvl i{display:block;height:100%;width:0%;border-radius:4px;
+  background:linear-gradient(90deg,var(--green),var(--cyan) 44%,var(--amber) 76%,var(--red));
+  transition:width .07s linear}
+.lvl u{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.85);left:0;transition:left .2s ease}
+.lvlwrap{display:flex;flex-direction:column;gap:5px;align-items:flex-end}
+.lvlscale{display:flex;justify-content:space-between;width:min(34vw,150px);font-size:8px;
+  color:var(--dimmer);font-family:var(--mono)}
 
-.vwrap{position:relative;height:120px;border:1px solid var(--line2);border-radius:7px;background:#070c14;overflow:hidden}
-.vfill{position:absolute;left:0;right:0;bottom:0;height:0%;background:linear-gradient(0deg,var(--green) 0,var(--cyan) 45%,var(--amber) 74%,var(--red) 100%);transition:height .06s linear}
-.vwrap .zline{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.13)}
-.vwrap .zline b{position:absolute;left:3px;font-size:8px;color:var(--dim);font-family:var(--mono);font-weight:400;line-height:1;top:-5px}
-.peakline{position:absolute;left:0;right:0;height:2px;background:#fff;opacity:.85;transition:bottom .18s ease}
-#vlabels{display:flex;justify-content:space-between;font-size:9px;color:var(--dimmer);font-family:var(--mono);margin-top:4px}
+/* ---------- 页签 ---------- */
+.tabs{flex:none;display:flex;gap:4px;padding:3px;border-radius:11px;background:#0a1119;border:1px solid var(--line)}
+.tabs button{
+  flex:1;padding:8px 4px;border:0;border-radius:8px;background:transparent;color:var(--dim);
+  font-size:11.5px;font-family:var(--mono);letter-spacing:.04em;cursor:pointer;transition:.16s;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;
+}
+.tabs button.on{background:linear-gradient(180deg,#15283c,#101d2b);color:#9fe9f8;
+  box-shadow:0 1px 0 rgba(45,212,239,.25) inset,0 2px 10px rgba(0,0,0,.4)}
+.tabs button:active{transform:scale(.97)}
 
-.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
-.m{padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:#080e17;min-width:0}
-.m u{display:block;font-size:9px;letter-spacing:.13em;color:var(--dim);text-decoration:none;font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.m b{display:block;font-family:var(--mono);font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:3px;color:#dcefff}
-.m b em{font-size:10px;font-style:normal;color:var(--dim);margin-left:2px;font-weight:400}
+/* ---------- 页签内容区 ---------- */
+.panels{flex:1;min-height:0;position:relative}
+.panel{position:absolute;inset:0;display:none;flex-direction:column;gap:8px;overflow:hidden}
+.panel.on{display:flex}
+.panel.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px}
 
-.canvaswrap{position:relative;margin-top:8px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#060a11}
-canvas{display:block;width:100%}
-#spec{height:190px}
-#wave{height:70px}
-.ovl{position:absolute;top:7px;left:9px;font-family:var(--mono);font-size:9.5px;color:var(--dim);pointer-events:none}
-.readout{margin-left:auto;color:var(--cyan);font-family:var(--mono);font-size:10px;letter-spacing:.02em;white-space:nowrap}
-.ovl2{position:absolute;top:7px;right:9px;font-family:var(--mono);font-size:9.5px;color:var(--dim);text-align:right;pointer-events:none;line-height:1.5}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:11px 12px;position:relative}
+.card.grow{flex:1;min-height:0;display:flex;flex-direction:column}
+.label{font-size:9.5px;letter-spacing:.15em;color:var(--dim);font-family:var(--mono);
+  display:flex;align-items:center;gap:7px;flex:none}
+.label::before{content:"";width:2px;height:9px;background:var(--cyan);border-radius:1px;flex:none}
+.readout{margin-left:auto;color:var(--cyan);font-family:var(--mono);font-size:10px;
+  letter-spacing:.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
 
-.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
-.chip{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line2);background:#0a121c;font-size:11.5px;font-family:var(--mono);font-variant-numeric:tabular-nums;color:#b8d2ea}
-.chip i{width:6px;height:6px;border-radius:50%;background:var(--cyan);flex:none}
-.chip b{color:#eaf6ff;font-weight:600}
+/* ---------- 指标小格 ---------- */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;flex:none}
+.m{padding:8px 9px;border:1px solid var(--line);border-radius:10px;background:#080e16;min-width:0}
+.m u{display:block;font-size:8.5px;letter-spacing:.11em;color:var(--dim);text-decoration:none;
+  font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m b{display:block;font-family:var(--mono);font-size:17px;font-weight:600;
+  font-variant-numeric:tabular-nums;letter-spacing:-.01em;margin-top:2px;color:#dcf0ff;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m b em{font-size:9px;font-style:normal;color:var(--dim);margin-left:1px;font-weight:400}
+
+/* ---------- 画布 ---------- */
+.canvaswrap{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;
+  background:#070b11;flex:1;min-height:90px}
+canvas{display:block;width:100%;height:100%}
+#spec{min-height:150px}
+.wavebox{min-height:64px}
+#leq{min-height:110px}
+/* 实时页声源卡：固定行高，卡片自身不拉伸 */
+.srccard .src{display:flex;flex-direction:column;flex:none}
+.srccard .srcrow{flex:none;min-height:46px;max-height:46px;align-items:center}
+
+
+/* ---------- chips ---------- */
+.chips{display:flex;flex-wrap:nowrap;gap:6px;flex:none;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
+  border:1px solid var(--line2);background:#0a121c;font-size:10.5px;font-family:var(--mono);
+  font-variant-numeric:tabular-nums;color:#a8c4dd;white-space:nowrap}
+.chip i{width:5px;height:5px;border-radius:50%;background:var(--cyan);flex:none}
+.chip b{color:#e6f4ff;font-weight:600}
 .chip.warn i{background:var(--amber)}
 
-.src{margin-top:4px}
-.srcrow{display:grid;grid-template-columns:112px minmax(0,1fr) 38px;align-items:center;gap:9px;padding:5px 0}
-.srcrow .nm{font-size:11.5px;color:#a8c4dd;min-width:0}
-.bar{height:6px;border-radius:3px;background:#0e1a28;overflow:hidden}
-.bar i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,rgba(34,211,238,.35),var(--cyan));transition:width .16s ease}
-.srcrow .val{font-family:var(--mono);font-size:10.5px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
-.srcrow.hot .nm{color:#eaf6ff}
-.srcrow.hot .bar i{background:linear-gradient(90deg,rgba(251,191,36,.4),var(--amber))}
+/* ---------- 特征解读 ---------- */
+.insight{flex:none;display:flex;flex-direction:column;gap:9px;margin-top:9px}
+.insight .line{display:flex;align-items:baseline;gap:8px;font-size:11.5px;font-family:var(--mono);line-height:1.45}
+.insight .line i{width:6px;height:6px;border-radius:50%;background:var(--cyan);flex:none;
+  position:relative;top:-2px}
+.insight .line.warn i{background:var(--amber)}
+.insight .line span{color:var(--dim);flex:none}
+.insight .line b{color:#d6ecff;font-weight:500}
+.insight .line small{color:var(--dimmer);font-size:10px;margin-left:auto;white-space:nowrap}
+
+/* ---------- 声源 ---------- */
+.src{display:flex;flex-direction:column;gap:1px;flex:1;min-height:0;overflow-y:auto;justify-content:flex-start}
+.srcrow{display:grid;grid-template-columns:104px minmax(0,1fr) 42px;align-items:center;gap:9px;
+  padding:7px 0;flex:none;height:46px}
+.srcrow .nm{font-size:11px;color:#9fbdd6;min-width:0}
+.srcrow .hint{display:block;font-size:8.5px;color:var(--dimmer);font-family:var(--mono);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:6px;border-radius:3px;background:#0d1826;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:3px;
+  background:linear-gradient(90deg,rgba(45,212,239,.3),var(--cyan));transition:width .16s ease}
+.srcrow .val{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:right;
+  font-variant-numeric:tabular-nums}
+.srcrow.hot .nm{color:#f2fbff;font-weight:600}
+.srcrow.hot .bar i{background:linear-gradient(90deg,rgba(251,191,36,.35),var(--amber))}
 .srcrow.hot .val{color:var(--amber)}
-.srcrow.idle{opacity:.45}
-.srcrow .hint{display:block;font-size:9px;color:var(--dimmer);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.srcrow .nm{display:block;line-height:1.25}
+.srcrow.idle{opacity:.4}
 
-.btns{display:flex;gap:8px;margin:10px 0 12px}
-button{flex:1;padding:12px;border-radius:9px;border:1px solid var(--line2);background:#0b1622;color:var(--txt);font-size:13px;font-family:var(--mono);cursor:pointer;transition:.15s;font-weight:500}
-button:hover:not(:disabled){border-color:var(--cyan);color:#fff}
-button:active:not(:disabled){transform:scale(.985)}
-button:disabled{opacity:.35;cursor:not-allowed}
-button.primary{background:linear-gradient(180deg,#0e2637,#0a1a28);border-color:rgba(34,211,238,.5);color:#9aeaf5}
-button.danger{border-color:rgba(251,90,90,.45);color:#ff9b9b;background:linear-gradient(180deg,#221012,#170b0d)}
+/* ---------- 倍频程表 ---------- */
+.bands{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px;flex:none;
+  align-content:start}
+.bandcell{border:1px solid var(--line);border-radius:7px;background:#080e16;padding:4px 3px;text-align:center}
+.bandcell u{display:block;font-size:8px;color:var(--dim);font-family:var(--mono);
+  text-decoration:none;letter-spacing:0}
+.bandcell b{display:block;font-family:var(--mono);font-size:11px;color:#cfe6fa;
+  font-variant-numeric:tabular-nums;margin-top:1px;white-space:nowrap}
+.bandcell b em{font-size:8.5px;font-style:normal;color:var(--dim);margin-left:1px;font-weight:400}
+.bandcell.hot{border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.06)}
+.bandcell.hot b{color:var(--amber)}
+.bandcell.low b{color:var(--dim)}
 
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin-top:8px}
-.kv{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;font-family:var(--mono);padding:3px 0;border-bottom:1px dashed rgba(34,51,74,.6)}
+/* ---------- 统计键值 ---------- */
+.kv{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;
+  font-family:var(--mono);padding:4px 0;border-bottom:1px dashed rgba(38,54,75,.55)}
 .kv span{color:var(--dim)}
 .kv b{color:#cfe3f7;font-weight:500;font-variant-numeric:tabular-nums}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;flex:none}
 
-summary{cursor:pointer;font-size:11.5px;color:var(--dim);font-family:var(--mono);list-style:none;padding:2px 0}
+/* ---------- 按钮 ---------- */
+.btns{display:flex;gap:8px;flex:none}
+button.act{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line2);background:#0b1622;
+  color:var(--txt);font-size:12.5px;font-family:var(--mono);cursor:pointer;transition:.15s;
+  font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.act:hover:not(:disabled){border-color:var(--cyan);color:#fff}
+button.act:active:not(:disabled){transform:scale(.98)}
+button.act:disabled{opacity:.32;cursor:not-allowed}
+button.act.primary{background:linear-gradient(180deg,#0f2a3d,#0a1a28);
+  border-color:rgba(45,212,239,.5);color:#9eeaf7}
+button.act.danger{border-color:rgba(251,107,107,.45);color:#ffa2a2;
+  background:linear-gradient(180deg,#241113,#170b0e)}
+button.act.ghost{border-color:var(--line);color:var(--dim);flex:0 0 auto;padding:11px 14px}
+
+/* ---------- 基线提示 ---------- */
+.baseline{display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:10px;
+  background:#0a121c;border:1px solid var(--line);font-size:11px;font-family:var(--mono);
+  color:var(--dim);flex:none}
+.baseline b{color:var(--cyan);font-weight:600}
+.baseline button{margin-left:auto;padding:5px 10px;border-radius:7px;border:1px solid var(--line2);
+  background:#0d1a28;color:#9ecdde;font-size:10.5px;font-family:var(--mono);cursor:pointer;white-space:nowrap}
+.baseline button:active{transform:scale(.96)}
+
+/* ---------- 错误条 ---------- */
+.err{margin-bottom:2px;padding:9px 12px;border:1px solid rgba(251,107,107,.4);
+  background:rgba(251,107,107,.08);border-radius:10px;font-size:11.5px;color:#ffb1b1;
+  line-height:1.55;display:none;flex:none}
+.err.on{display:block}
+
+/* ---------- 详情 ---------- */
+details{flex:none}
+summary{cursor:pointer;font-size:11px;color:var(--dim);font-family:var(--mono);list-style:none;padding:3px 0}
 summary::-webkit-details-marker{display:none}
 summary::before{content:"▸ ";color:var(--cyan)}
 details[open] summary::before{content:"▾ "}
-/* 折叠时浏览器仍会把子元素计入滚动高度 → 用 display:none 彻底移除 */
 .doc{display:none}
-details[open] .doc{display:block;margin-top:7px;font-size:11.5px;color:#8fa9c4;line-height:1.7}
-.doc p{margin:0 0 7px}
-.doc code{font-family:var(--mono);font-size:10.5px;color:var(--cyan);background:#0a1520;padding:1px 5px;border-radius:4px}
+details[open] .doc{display:block;margin-top:7px;font-size:11px;color:#8fa9c4;line-height:1.65}
+.doc p{margin:0 0 6px}
+.doc code{font-family:var(--mono);font-size:10px;color:var(--cyan);background:#0a1520;padding:1px 5px;border-radius:4px}
 .doc b{color:#bcd6ee}
 
-.err{margin-bottom:10px;padding:10px 12px;border:1px solid rgba(251,90,90,.4);background:rgba(251,90,90,.08);border-radius:9px;font-size:12px;color:#ffa8a8;line-height:1.6;display:none}
-.err.on{display:block}
-
-@media (max-width:420px){
-  .big b{font-size:46px}
+/* ============ 平板/横屏：左右分栏 ============ */
+@media (min-width:700px){
+  .shell{padding-left:14px;padding-right:14px;gap:10px}
+  .hero{padding:14px 16px}
+  .reading b{font-size:56px}
+  .metrics{grid-template-columns:repeat(4,1fr);gap:9px}
+  .srcrow{grid-template-columns:128px minmax(0,1fr) 46px}
+  .bands{grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+  .tabs button{font-size:12px;padding:9px}
+}
+@media (max-width:360px){
+  .reading b{font-size:36px}
   .metrics{grid-template-columns:repeat(2,1fr)}
-  .main{grid-template-columns:1fr 78px;gap:9px}
-  .vwrap{height:104px}
-  .srcrow{grid-template-columns:80px 1fr 40px;gap:7px}
-  .grid2{grid-template-columns:1fr;gap:0}
+  .srcrow{grid-template-columns:86px minmax(0,1fr) 36px}
 }
 </style>
 </head>
 <body>
-<div class="app">
+<div class="shell">
 
-<div class="top">
-  <div class="brand">
+  <div class="top">
     <div class="logo"><i></i></div>
-    <div><b>设备噪声检测</b><small>ACOUSTIC NOISE ANALYZER</small></div>
+    <div class="title"><b>设备噪声检测</b><small>ACOUSTIC NOISE ANALYZER</small></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">待机</span></div>
   </div>
-  <div class="status"><span class="dot" id="dot"></span><span id="statusText">待机</span></div>
-</div>
 
-<div class="err" id="err"></div>
+  <div class="err" id="err"></div>
 
-<div class="card">
-  <div class="label">声压级 · SOUND PRESSURE LEVEL</div>
-  <div class="main">
+  <!-- 常驻主读数 -->
+  <div class="hero">
     <div>
-      <div class="big"><b id="db">--.-</b><span>dB(A)</span></div>
-      <div class="zone z-quiet" id="zone"><i></i><span id="zoneTxt">未启动</span></div>
-    </div>
-    <div>
-      <div class="vwrap">
-        <div class="vfill" id="vfill"></div>
-        <div class="peakline" id="peakline" style="bottom:0"></div>
-        <div class="zline" style="bottom:20%"><b>70</b></div>
-        <div class="zline" style="bottom:66%"><b>100</b></div>
+      <div class="reading"><b id="db">--.-</b><span>dB(A)</span></div>
+      <div class="hero-sub">
+        <div class="zone z-quiet" id="zone"><i></i><span id="zoneTxt">未启动</span></div>
+        <div class="delta" id="delta"></div>
       </div>
-      <div id="vlabels"><span>40</span><span>120</span></div>
+    </div>
+    <div class="lvlwrap">
+      <div class="lvl"><i id="vfill"></i><u id="peakline"></u></div>
+      <div class="lvlscale"><span>40</span><span>120</span></div>
     </div>
   </div>
-  <div class="metrics">
-    <div class="m"><u>PEAK 峰值</u><b id="mPeak">--<em>dB</em></b></div>
-    <div class="m"><u>RMS 有效值</u><b id="mRms">--<em>dB</em></b></div>
-    <div class="m"><u>主频 FRQ</u><b id="mFreq">--<em>Hz</em></b></div>
-    <div class="m"><u>CREST 峰值因数</u><b id="mCrest">--<em>dB</em></b></div>
+
+  <!-- 页签 -->
+  <div class="tabs" id="tabs">
+    <button data-tab="live" class="on">实时</button>
+    <button data-tab="spec">频谱</button>
+    <button data-tab="src">声源</button>
+    <button data-tab="stat">统计</button>
+    <button data-tab="more">更多</button>
   </div>
-</div>
 
-<div class="card">
-  <div class="label">频谱 · 1/3 OCTAVE · 20 Hz – 20 kHz<span class="readout" id="fv">F = 0 Hz</span></div>
-  <div class="canvaswrap">
-    <canvas id="spec"></canvas>
-  </div>
-  <div class="label" style="margin-top:14px">波形 · WAVEFORM</div>
-  <div class="canvaswrap">
-    <canvas id="wave"></canvas>
-    <div class="ovl">TIME DOMAIN</div>
-  </div>
-  <div class="chips" id="chipRow"></div>
-</div>
+  <div class="panels" id="panels">
 
-<div class="card">
-  <div class="label">声源识别 · SOURCE PROFILE</div>
-  <div class="src" id="srcList"></div>
-</div>
-
-<div class="card">
-  <div class="label">统计 · MEASUREMENT</div>
-  <div class="grid2">
-    <div class="kv"><span>Leq 平均</span><b id="sLeq">-- dB</b></div>
-    <div class="kv"><span>Lmax 最大</span><b id="sMax">-- dB</b></div>
-    <div class="kv"><span>Lmin 最小</span><b id="sMin">-- dB</b></div>
-    <div class="kv"><span>时长</span><b id="sDur">00:00</b></div>
-    <div class="kv"><span>采样率</span><b id="sRate">-- Hz</b></div>
-    <div class="kv"><span>FFT 点数</span><b id="sFft">2048</b></div>
-  </div>
-</div>
-
-<div class="btns">
-  <button id="btnStart" class="primary">▶ 开始测量</button>
-  <button id="btnReset" disabled>↺ 清零</button>
-</div>
-
-<div class="card">
-  <details>
-    <summary>测量原理与方法</summary>
-    <div class="doc">
-      <p><b>不是标准声级计。</b>没有经校准的麦克风，也没有校准源。数值按「设备麦克风灵敏度未知」处理：用本机数字满刻度换算 <code>dBFS</code> 再估算 dB(A)，相对变化可信，绝对值仅供对比参考。</p>
-      <p>信号链：<code>getUserMedia</code>（关掉 AGC / 降噪）→ <code>AnalyserNode</code>（fftSize 2048，浏览器内置汉宁窗 FFT）→ 1/3 倍频程功率谱 → A 计权 → 能量求和 → dBFS → 叠加 <code>+94 dB SPL</code> 的假想满刻度偏置。</p>
-      <p>A 计权：<code>R_A(f) = 12194²·f⁴ / ((f²+20.6²)·√((f²+107.7²)(f²+737.9²))·(f²+12194²))</code>，每频点取 <code>10·log10(R_A)</code> 作为增益。</p>
-      <p>主频取功率谱最大值并按抛物线插值；<b>CREST</b> = 峰值 − RMS，用于区分稳态噪声与脉冲噪声。</p>
-      <p>用于判别的谱<b>不做计权</b>（A 计权会压掉高频，把白噪声的平坦性抹掉）；显示和 dB(A) 总量才用 A 计权。</p>
-      <p>声源识别是<b>启发式的</b>：按 1/3 倍频程能量分布、主频位置、谱平坦度（几何均值/算术均值）判定低频嗡声 / 空调风机 / 压缩机电机 / 人声 / 键盘敲击 / 电子报警 / 宽带噪声，输出的是相对占比，不是绝对结论。</p>
-      <p>页面切到后台时浏览器会冻结 <code>requestAnimationFrame</code>，此时改用定时器继续采样，所以锁屏放置也能持续计时统计。</p>
+    <!-- ======== 实时 ======== -->
+    <div class="panel on" data-panel="live">
+      <div class="metrics">
+        <div class="m"><u>PEAK 峰值</u><b id="mPeak">--<em>dB</em></b></div>
+        <div class="m"><u>RMS 有效值</u><b id="mRms">--<em>dB</em></b></div>
+        <div class="m"><u>主频 FRQ</u><b id="mFreq">--<em>Hz</em></b></div>
+        <div class="m"><u>CREST 峰值因数</u><b id="mCrest">--<em>dB</em></b></div>
+      </div>
+      <div class="chips" id="chipRow"></div>
+      <div class="canvaswrap wavebox" style="flex:1"><canvas id="wave"></canvas></div>
+      <div class="card srccard" style="flex:none;padding:9px 11px">
+        <div class="label">当前主要声源</div>
+        <div class="src" id="srcMini" style="margin-top:6px"></div>
+      </div>
     </div>
-  </details>
-</div>
+
+    <!-- ======== 频谱 ======== -->
+    <div class="panel" data-panel="spec">
+      <div class="card grow">
+        <div class="label">1/3 倍频程 · 20 Hz – 20 kHz<span class="readout" id="fv">F = 0 Hz</span></div>
+        <div class="canvaswrap" style="margin-top:8px"><canvas id="spec"></canvas></div>
+      </div>
+      <div class="card" style="flex:none">
+        <div class="label">各频带声级 · dB(A)</div>
+        <div class="bands" id="bandGrid" style="margin-top:7px"></div>
+      </div>
+    </div>
+
+    <!-- ======== 声源 ======== -->
+    <div class="panel" data-panel="src">
+      <div class="card" style="flex:none;display:flex;flex-direction:column">
+        <div class="label">声源识别 · SOURCE PROFILE<span class="readout" id="srcTop"></span></div>
+        <div class="src" id="srcList" style="margin-top:6px;flex:none"></div>
+      </div>
+      <div class="card" style="flex:none">
+        <div class="label">特征解读</div>
+        <div class="insight" id="insight"></div>
+      </div>
+      <div style="flex:1;min-height:0"></div>
+    </div>
+
+    <!-- ======== 统计 ======== -->
+    <div class="panel" data-panel="stat">
+      <div class="card grow" style="display:flex;flex-direction:column">
+        <div class="label">Leq 随时间变化<span class="readout" id="leqNow">-- dB</span></div>
+        <div class="canvaswrap" style="margin-top:8px"><canvas id="leq"></canvas></div>
+      </div>
+      <div class="card" style="flex:none">
+        <div class="label">统计</div>
+        <div class="grid2" style="margin-top:6px">
+          <div class="kv"><span>Leq 平均</span><b id="sLeq">-- dB</b></div>
+          <div class="kv"><span>Lmax 最大</span><b id="sMax">-- dB</b></div>
+          <div class="kv"><span>Lmin 最小</span><b id="sMin">-- dB</b></div>
+          <div class="kv"><span>时长</span><b id="sDur">00:00</b></div>
+          <div class="kv"><span>采样率</span><b id="sRate">-- Hz</b></div>
+          <div class="kv"><span>FFT 点数</span><b id="sFft">2048</b></div>
+        </div>
+        <div class="btns" style="margin-top:9px">
+          <button class="act ghost" id="btnCsv">导出 CSV</button>
+          <button class="act ghost" id="btnCsvLeq">导出 Leq</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== 更多 ======== -->
+    <div class="panel scroll" data-panel="more">
+      <div class="card">
+        <div class="label">基线校准 · BASELINE</div>
+        <div class="baseline" id="baselineBox" style="margin-top:8px">
+          <span id="baselineTxt">未设置基线</span>
+          <button id="btnBaseline">捕捉安静基线</button>
+        </div>
+        <div class="doc" style="display:block;margin-top:8px;font-size:10.5px;color:#7f97b2;line-height:1.6">
+          开启后在安静环境点「捕捉基线」，之后主读数下方会显示相对基线的变化量
+          <b style="color:#9eeaf7">（+8 dB）</b>。绝对值受麦克风灵敏度影响，相对变化更可信。
+        </div>
+      </div>
+      <div class="card">
+        <div class="label">测量原理与方法</div>
+        <div class="doc" style="display:block;margin-top:7px">
+          <p><b>不是标准声级计。</b>没有经校准的麦克风，也没有校准源。数值按「设备麦克风灵敏度未知」处理：用本机数字满刻度换算 <code>dBFS</code> 再估算 dB(A)，相对变化可信，绝对值仅供对比参考。</p>
+          <p>信号链：<code>getUserMedia</code>（关掉 AGC / 降噪）→ <code>AnalyserNode</code>（fftSize 2048）→ 1/3 倍频程功率谱 → A 计权 → 能量求和 → dBFS → 叠加 <code>+94 dB SPL</code> 的假想满刻度偏置。</p>
+          <p>用于判别的谱<b>不做计权</b>（A 计权会压掉高频，把白噪声的平坦性抹掉）；显示和 dB(A) 总量才用 A 计权。</p>
+          <p>声源识别是<b>启发式的</b>：按 1/3 倍频程能量分布、主频位置、谱平坦度（几何均值/算术均值）判定，输出相对占比，不是绝对结论。</p>
+          <p>页面切到后台时浏览器会冻结 <code>requestAnimationFrame</code>，此时改用定时器继续采样。</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="btns">
+    <button id="btnStart" class="act primary">▶ 开始测量</button>
+    <button id="btnReset" class="act" disabled>↺ 清零</button>
+  </div>
 
 </div>
 <script>
@@ -228,14 +388,17 @@ details[open] .doc{display:block;margin-top:7px;font-size:11.5px;color:#8fa9c4;l
 var $ = function (id) { return document.getElementById(id); };
 var el = {
   dot: $("dot"), statusText: $("statusText"), err: $("err"),
-  db: $("db"), zone: $("zone"), zoneTxt: $("zoneTxt"),
+  db: $("db"), zone: $("zone"), zoneTxt: $("zoneTxt"), delta: $("delta"),
   vfill: $("vfill"), peakline: $("peakline"),
   mPeak: $("mPeak"), mRms: $("mRms"), mFreq: $("mFreq"), mCrest: $("mCrest"),
-  spec: $("spec"), wave: $("wave"), fv: $("fv"), chipRow: $("chipRow"),
-  srcList: $("srcList"),
+  spec: $("spec"), wave: $("wave"), leq: $("leq"),
+  fv: $("fv"), chipRow: $("chipRow"), srcList: $("srcList"), srcMini: $("srcMini"),
+  srcTop: $("srcTop"), leqNow: $("leqNow"), bandGrid: $("bandGrid"),
   sLeq: $("sLeq"), sMax: $("sMax"), sMin: $("sMin"), sDur: $("sDur"),
   sRate: $("sRate"), sFft: $("sFft"),
-  btnStart: $("btnStart"), btnReset: $("btnReset")
+  btnStart: $("btnStart"), btnReset: $("btnReset"), btnCsv: $("btnCsv"),
+  btnCsvLeq: $("btnCsvLeq"), btnBaseline: $("btnBaseline"),
+  baselineBox: $("baselineBox"), baselineTxt: $("baselineTxt")
 };
 
 /* ---------------- 常量 ---------------- */
@@ -258,27 +421,53 @@ var maxDb = -Infinity, minDb = Infinity, holdPeak = -Infinity;
 
 var smDb = 0, smPeak = 0, smRms = 0, smFreq = 0, smCrest = 0;
 
+/* 基线校准：静默段测到的底噪 dB(A)，用于显示相对变化 */
+var baselineDb = null;
+var baselineSamples = [];
+
+/* Leq 历史：每秒一个样本，滚动保留 10 分钟 */
+var leqHist = [];            // [{t: 秒, v: dB}]
+var leqAccum = 0, leqAccumN = 0;
+var lastHistAt = 0;
+
+/* 当前页签 */
+var activeTab = "live";
+
 /* ---------------- 画布 ---------------- */
-var specCv = el.spec, waveCv = el.wave;
+var specCv = el.spec, waveCv = el.wave, leqCv = el.leq;
 var specCtx = specCv.getContext("2d"), waveCtx = waveCv.getContext("2d");
-var specW = 0, specH = 0, waveW = 0, waveH = 0;
+var leqCtx = leqCv.getContext("2d");
+var specW = 0, specH = 0, waveW = 0, waveH = 0, leqW = 0, leqH = 0;
 
 function fitCanvas() {
   var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  [ [specCv, specCtx], [waveCv, waveCtx] ].forEach(function (p) {
-    var cv = p[0], c = p[1];
+
+  function fitOne(cv, c) {
+    if (!cv || !c) return false;
     var r = cv.getBoundingClientRect();
-    var w = Math.max(1, Math.round(r.width * dpr));
-    var h = Math.max(1, Math.round(r.height * dpr));
+    // 隐藏面板里的画布宽高为 0 → 跳过，保留上次的尺寸，切回来时再适配
+    if (r.width < 2 || r.height < 2) return false;
+    var w = Math.round(r.width * dpr);
+    var h = Math.round(r.height * dpr);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  });
-  specW = specCv.getBoundingClientRect().width;
-  specH = specCv.getBoundingClientRect().height;
-  waveW = waveCv.getBoundingClientRect().width;
-  waveH = waveCv.getBoundingClientRect().height;
+    return true;
+  }
+
+  if (fitOne(specCv, specCtx)) {
+    var rs = specCv.getBoundingClientRect(); specW = rs.width; specH = rs.height;
+  }
+  if (fitOne(waveCv, waveCtx)) {
+    var rw = waveCv.getBoundingClientRect(); waveW = rw.width; waveH = rw.height;
+  }
+  if (fitOne(leqCv, leqCtx)) {
+    var rq = leqCv.getBoundingClientRect(); leqW = rq.width; leqH = rq.height;
+  }
 }
 window.addEventListener("resize", function () { fitCanvas(); });
+window.addEventListener("orientationchange", function () {
+  setTimeout(fitCanvas, 150);
+});
 
 /* ---------------- 频点分箱 + A 计权 ---------------- */
 function buildBands(sr, fftSize) {
@@ -304,6 +493,33 @@ function buildBands(sr, fftSize) {
     bandGain[i] = 10 * Math.log10(num / den);
   }
 }
+
+/* ---------------- 页签切换 ---------------- */
+function switchTab(name) {
+  activeTab = name;
+  var btns = document.querySelectorAll("#tabs button");
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.toggle("on", btns[i].getAttribute("data-tab") === name);
+  }
+  var panels = document.querySelectorAll(".panel");
+  for (var j = 0; j < panels.length; j++) {
+    panels[j].classList.toggle("on", panels[j].getAttribute("data-panel") === name);
+  }
+  // 面板刚显示出来，画布尺寸才有效 —— 重新适配并立即重绘
+  fitCanvas();
+  if (!running) drawIdle();
+  if (name === "stat") drawLeq();
+}
+
+(function initTabs() {
+  var tabs = $("tabs");
+  if (!tabs) return;
+  tabs.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("button") : null;
+    if (!b) return;
+    switchTab(b.getAttribute("data-tab"));
+  });
+})();
 
 /* ---------------- 声源模型 ---------------- */
 var SRC = [
@@ -448,6 +664,7 @@ function start() {
     peakDb = -Infinity; leqSum = 0; leqN = 0;
     maxDb = -Infinity; minDb = Infinity; holdPeak = -Infinity;
     smDb = smPeak = smRms = smFreq = smCrest = 0;
+    leqHist = []; leqAccum = 0; leqAccumN = 0; lastHistAt = 0;
 
     el.btnStart.textContent = "■ 停止测量";
     el.btnStart.classList.remove("primary");
@@ -642,11 +859,13 @@ function drawWave() {
 
 /* ---------------- 空闲态 ---------------- */
 function drawIdle() {
-  var w = specW, h = specH, c = specCtx;
-  if (w && h) {
-    c.clearRect(0, 0, w, h);
+  if (activeTab === "spec" && specW && specH) {
     var zero = new Float32Array(NB);
     drawSpectrum(zero, 0);
+  } else if (activeTab === "live" && waveCtx && waveW && waveH) {
+    waveCtx.clearRect(0, 0, waveW, waveH);
+  } else if (activeTab === "stat") {
+    drawLeq();
   }
 }
 
@@ -776,12 +995,21 @@ function loop(ts) {
   if (smDb < minDb) minDb = smDb;
   leqSum += Math.pow(10, dba / 10);
   leqN++;
+  leqAccum += Math.pow(10, dba / 10);
+  leqAccumN++;
   if (smDb > holdPeak) holdPeak = smDb;
   else holdPeak -= 6 * dt;   // 峰值保持以 6 dB/s 回落
 
-  /* ---- 绘制 ---- */
-  drawSpectrum(disp, smFreq);
-  drawWave();
+  /* ---- 基线采样（点下按钮后的 3 秒） ---- */
+  if (baselineArmed) {
+    baselineSamples.push(dba);
+    if (performance.now() >= baselineUntil) finishBaselineCapture();
+  }
+
+  /* ---- 绘制（只画当前可见的页签，省性能） ---- */
+  if (activeTab === "spec") drawSpectrum(disp, smFreq);
+  else if (activeTab === "live") drawWave();
+  else if (activeTab === "stat") drawLeq();
 
   /* ---- UI 更新（限流 ~15fps） ---- */
   if (now - lastUiUpdate > 66) {
@@ -790,14 +1018,26 @@ function loop(ts) {
     el.db.textContent = fmt(smDb, 1);
     setZone(smDb);
 
+    /* 相对基线的变化量 */
+    if (el.delta) {
+      if (baselineDb === null) {
+        el.delta.textContent = "";
+      } else {
+        var dv = smDb - baselineDb;
+        if (Math.abs(dv) < 0.05) dv = 0;        // 避免 -0.0
+        var sign = dv >= 0 ? "+" : "";
+        el.delta.innerHTML = "相对基线 <b>" + sign + dv.toFixed(1) + " dB</b>";
+      }
+    }
+
     var frac = (smDb - DB_MIN) / (DB_MAX - DB_MIN);
     if (frac < 0) frac = 0;
     if (frac > 1) frac = 1;
-    el.vfill.style.height = (frac * 100).toFixed(1) + "%";
+    el.vfill.style.width = (frac * 100).toFixed(1) + "%";
     var pk = (holdPeak - DB_MIN) / (DB_MAX - DB_MIN);
     if (pk < 0) pk = 0;
     if (pk > 1) pk = 1;
-    el.peakline.style.bottom = (pk * 100).toFixed(1) + "%";
+    el.peakline.style.left = (pk * 100).toFixed(1) + "%";
 
     el.mPeak.innerHTML = fmt(smPeak, 1) + "<em>dB</em>";
     el.mRms.innerHTML = fmt(smRms, 1) + "<em>dB</em>";
@@ -807,6 +1047,8 @@ function loop(ts) {
 
     updateChips(smDb, smFreq, flatness, narrow, smCrest);
     updateSources(linU, totalU, flatness, narrow, smFreq);
+    updateBandGrid(linA, totalA);
+    updateInsight(smDb, smFreq, flatness, narrow, smCrest);
     updateStats();
   }
 }
@@ -832,15 +1074,25 @@ var srcInited = false;
 function initSources() {
   if (srcInited) return;
   srcInited = true;
-  var html = "";
-  for (var i = 0; i < SRC.length; i++) {
-    html += '<div class="srcrow" id="sr-' + SRC[i].id + '">' +
-              '<div class="nm">' + SRC[i].name + '<span class="hint">' + SRC[i].hint + '</span></div>' +
-              '<div class="bar"><i></i></div>' +
-              '<div class="val">0%</div>' +
-            '</div>';
+
+  function rowHtml(s, prefix) {
+    return '<div class="srcrow" id="' + prefix + s.id + '">' +
+             '<div class="nm">' + s.name + '<span class="hint">' + s.hint + '</span></div>' +
+             '<div class="bar"><i></i></div>' +
+             '<div class="val">0%</div>' +
+           '</div>';
   }
-  el.srcList.innerHTML = html;
+
+  var html = "";
+  for (var i = 0; i < SRC.length; i++) html += rowHtml(SRC[i], "sr-");
+  if (el.srcList) el.srcList.innerHTML = html;
+
+  // 实时页的迷你版：只显示前 3 名（后面按份额动态显隐）
+  if (el.srcMini) {
+    var mini = "";
+    for (var k = 0; k < 3; k++) mini += rowHtml(SRC[k], "sm-");
+    el.srcMini.innerHTML = mini;
+  }
 }
 
 function updateSources(lin, total, flatness, narrow, freq) {
@@ -849,22 +1101,95 @@ function updateSources(lin, total, flatness, narrow, freq) {
   for (var i = 0; i < scored.length; i++) sum += scored[i][1];
   if (sum < 1e-9) sum = 1e-9;
 
-  var bestShare = 0, bestId = "";
-  for (var k = 0; k < scored.length; k++) {
-    var share = scored[k][1] / sum;
-    if (share > bestShare) { bestShare = share; bestId = scored[k][0]; }
-  }
+  // 找前三名
+  var ranked = scored.map(function (o) { return { id: o[0], s: o[1] / sum }; });
+  ranked.sort(function (a, b) { return b.s - a.s; });
+  var bestId = ranked[0].id;
 
+  // 完整列表
   for (var m = 0; m < scored.length; m++) {
     var id = scored[m][0];
-    var row = $("sr-" + id);
-    if (!row) continue;
-    var s = scored[m][1] / sum;
-    var pct = Math.round(s * 100);
-    row.querySelector(".bar i").style.width = pct + "%";
-    row.querySelector(".val").textContent = pct + "%";
-    row.className = "srcrow" + (id === bestId ? " hot" : "") + (pct < 6 ? " idle" : "");
+    var pct = Math.round(scored[m][1] / sum * 100);
+    paintRow($("sr-" + id), id, bestId, pct);
   }
+
+  // 迷你版（实时页）：取前三名，把它们的 id 换到 sm- 前缀的行里
+  if (el.srcMini) {
+    var rows = el.srcMini.querySelectorAll(".srcrow");
+    for (var r = 0; r < rows.length; r++) {
+      var it = ranked[r];
+      if (!it) { rows[r].style.display = "none"; continue; }
+      rows[r].style.display = "";
+      var src = SRC.filter(function (x) { return x.id === it.id; })[0];
+      var nm = rows[r].querySelector(".nm");
+      var hint = rows[r].querySelector(".hint");
+      // 只在 id 变化时重写文字，避免每帧动 DOM
+      if (rows[r].dataset.sid !== it.id) {
+        rows[r].dataset.sid = it.id;
+        nm.firstChild.nodeValue = src.name;
+        hint.textContent = src.hint;
+      }
+      paintRow(rows[r], it.id, bestId, Math.round(it.s * 100));
+    }
+  }
+}
+
+function paintRow(row, id, bestId, pct) {
+  if (!row) return;
+  row.querySelector(".bar i").style.width = pct + "%";
+  row.querySelector(".val").textContent = pct + "%";
+  row.className = "srcrow" + (id === bestId ? " hot" : "") + (pct < 6 ? " idle" : "");
+}
+
+/* ---------- 特征解读：把一堆数字翻译成人话 ---------- */
+var lastInsightAt = 0;
+function updateInsight(db, freq, flatness, narrow, crest) {
+  var box = $("insight");
+  if (!box) return;
+  var now = performance.now();
+  if (now - lastInsightAt < 700) return;   // 0.7s 刷新一次，避免文字抖动
+  lastInsightAt = now;
+
+  var lines = [];
+
+  // 1) 声音类型
+  var type, warn1 = false;
+  if (flatness >= 0.30) { type = "宽带噪声（沙沙声 / 环境底噪）"; }
+  else if (flatness < 0.12 && narrow > 0.45) { type = "窄带单音（有明确频率的嗡声或啸叫）"; warn1 = true; }
+  else if (flatness < 0.2) { type = "偏窄带的声音（有突出频率成分）"; }
+  else { type = "混合型频谱（宽带 + 部分突出频率）"; }
+  lines.push({ k: "性格", v: type, warn: warn1 });
+
+  // 2) 主频落在哪
+  var band;
+  if (freq < 60) band = "次低频（电源嗡声、大型设备）";
+  else if (freq < 250) band = "低频（空调室外机、压缩机、风机）";
+  else if (freq < 1000) band = "中低频（人声基频、电机）";
+  else if (freq < 4000) band = "中高频（人声共振峰、电话铃、键盘）";
+  else band = "高频（金属摩擦、电子啸叫、气流）";
+  lines.push({ k: "主频", v: fmtHz(freq) + " Hz · " + band, warn: false });
+
+  // 3) 时间特性
+  var ts;
+  if (crest >= 16) { ts = "脉冲型（敲击、撞击、突发声）"; }
+  else if (crest >= 10) { ts = "起伏较大（断续发声、有波动）"; }
+  else { ts = "稳态（持续稳定的声音）"; }
+  lines.push({ k: "时间", v: ts + " · 峰值因数 " + crest.toFixed(1) + " dB", warn: crest >= 16 });
+
+  // 4) 等级
+  var lvl;
+  if (db >= 85) { lvl = "有害级：长时间暴露会损伤听力，建议离开"; warn1 = true; }
+  else if (db >= 70) { lvl = "嘈杂：需要提高音量才能交谈"; }
+  else if (db >= 55) { lvl = "正常：一般生活环境水平"; }
+  else { lvl = "安静：适合休息与睡眠"; }
+  lines.push({ k: "等级", v: fmt(db, 1) + " dB(A) · " + lvl, warn: db >= 85 });
+
+  var html = "";
+  for (var i = 0; i < lines.length; i++) {
+    html += '<div class="line' + (lines[i].warn ? " warn" : "") + '">' +
+              '<i></i><span>' + lines[i].k + '</span><b>' + lines[i].v + '</b></div>';
+  }
+  box.innerHTML = html;
 }
 
 /* ---------------- 统计面板 ---------------- */
@@ -880,6 +1205,248 @@ function updateStats() {
   var mm = String(Math.floor(sec / 60)).padStart(2, "0");
   var ss = String(sec % 60).padStart(2, "0");
   el.sDur.textContent = mm + ":" + ss;
+
+  // 每秒推进一次 Leq 历史
+  pushLeqHistory(sec);
+
+  if (el.leqNow) {
+    el.leqNow.textContent = leqN > 0 ? fmt(10 * Math.log10(leqSum / leqN), 1) + " dB" : "-- dB";
+  }
+  if (activeTab === "stat") drawLeq();
+}
+
+/* ---------- Leq 历史：每秒一个样本 ---------- */
+function pushLeqHistory(sec) {
+  if (sec === lastHistAt) return;
+  if (leqAccumN > 0) {
+    var v = 10 * Math.log10(leqAccum / leqAccumN);
+    leqHist.push({ t: sec, v: v });
+    if (leqHist.length > 600) leqHist.shift();   // 保留 10 分钟
+  }
+  leqAccum = 0; leqAccumN = 0;
+  lastHistAt = sec;
+}
+
+function drawLeq() {
+  var w = leqW, h = leqH, c = leqCtx;
+  if (!w || !h) return;
+  c.clearRect(0, 0, w, h);
+
+  var padL = 32, padR = 8, padT = 10, padB = 16;
+  var plotW = Math.max(1, w - padL - padR);
+  var plotH = Math.max(1, h - padT - padB);
+
+  // 背景网格
+  c.strokeStyle = "rgba(38,54,75,.55)";
+  c.lineWidth = 1;
+  c.font = "9px ui-monospace,Menlo,monospace";
+  c.fillStyle = "rgba(107,131,157,.85)";
+
+  if (leqHist.length < 2) {
+    c.fillStyle = "rgba(107,131,157,.6)";
+    c.fillText("等待数据…", padL + 4, padT + 14);
+    return;
+  }
+
+  var vMin = Infinity, vMax = -Infinity;
+  for (var i = 0; i < leqHist.length; i++) {
+    if (leqHist[i].v < vMin) vMin = leqHist[i].v;
+    if (leqHist[i].v > vMax) vMax = leqHist[i].v;
+  }
+  // 留出呼吸空间，至少 6 dB 跨度
+  if (vMax - vMin < 6) { var mid = (vMax + vMin) / 2; vMin = mid - 3; vMax = mid + 3; }
+  vMin = Math.floor(vMin - 2); vMax = Math.ceil(vMax + 2);
+
+  // 水平刻度（3 条）
+  var steps = 3;
+  for (var s = 0; s <= steps; s++) {
+    var vv = vMin + (vMax - vMin) * s / steps;
+    var y = padT + plotH * (1 - s / steps);
+    c.beginPath(); c.moveTo(padL, y + 0.5); c.lineTo(w - padR, y + 0.5); c.stroke();
+    c.fillText(vv.toFixed(0), 4, y + 3);
+  }
+
+  // 时间轴两端
+  var t0 = leqHist[0].t, t1 = leqHist[leqHist.length - 1].t;
+  var span = Math.max(1, t1 - t0);
+
+  function xOf(t) { return padL + (t - t0) / span * plotW; }
+  function yOf(v) { return padT + plotH * (1 - (v - vMin) / (vMax - vMin)); }
+
+  // 折线
+  c.beginPath();
+  for (var k = 0; k < leqHist.length; k++) {
+    var x = xOf(leqHist[k].t), y2 = yOf(leqHist[k].v);
+    if (k === 0) c.moveTo(x, y2); else c.lineTo(x, y2);
+  }
+  c.strokeStyle = "rgba(45,212,239,.95)";
+  c.lineWidth = 1.6;
+  c.lineJoin = "round";
+  c.stroke();
+
+  // 面积填充
+  c.lineTo(xOf(t1), padT + plotH);
+  c.lineTo(xOf(t0), padT + plotH);
+  c.closePath();
+  var g = c.createLinearGradient(0, padT, 0, padT + plotH);
+  g.addColorStop(0, "rgba(45,212,239,.26)");
+  g.addColorStop(1, "rgba(45,212,239,.02)");
+  c.fillStyle = g;
+  c.fill();
+
+  // 最新点高亮
+  var last = leqHist[leqHist.length - 1];
+  c.beginPath();
+  c.arc(xOf(last.t), yOf(last.v), 2.6, 0, Math.PI * 2);
+  c.fillStyle = "#9eeaf7";
+  c.fill();
+
+  // 时间标签
+  c.fillStyle = "rgba(107,131,157,.8)";
+  var fmtT = function (sec) {
+    var m = Math.floor(sec / 60), q = sec % 60;
+    return m + ":" + (q < 10 ? "0" : "") + q;
+  };
+  c.fillText(fmtT(Math.floor(t0)), padL, h - 4);
+  var labelEnd = fmtT(Math.floor(t1));
+  c.fillText(labelEnd, w - padR - c.measureText(labelEnd).width, h - 4);
+}
+
+/* ---------- 1/3 倍频程数值表 ---------- */
+var bandCellsBuilt = false;
+function buildBandGrid() {
+  if (bandCellsBuilt || !el.bandGrid) return;
+  bandCellsBuilt = true;
+  var html = "";
+  for (var i = 0; i < NB; i++) {
+    var f = BANDS[i];
+    var lbl = f >= 1000 ? (f / 1000) + "k" : String(f);
+    html += '<div class="bandcell" id="bc' + i + '"><u>' + lbl + ' Hz</u><b>--<em>dB</em></b></div>';
+  }
+  el.bandGrid.innerHTML = html;
+}
+
+function updateBandGrid(linA, totalA) {
+  if (!el.bandGrid) return;
+  for (var i = 0; i < NB; i++) {
+    var cell = $("bc" + i);
+    if (!cell) continue;
+
+    // 该频带自身的声级（dB(A) 量纲，与主读数同一基准）
+    var bandLevel = linA[i] > 0 ? 10 * Math.log10(linA[i]) + SPL_OFFSET : -999;
+    // 该频带对总声级的贡献占比
+    var contrib = (linA[i] > 0 && totalA > 0)
+      ? 10 * Math.log10(linA[i] / totalA) : -999;
+
+    var b = cell.querySelector("b");
+    if (bandLevel < 20) {
+      b.innerHTML = "--";
+      cell.className = "bandcell low";
+      continue;
+    }
+    // 只保留 1 位小数，不写单位（表头已标 dB(A)），避免格子放不下
+    b.textContent = bandLevel.toFixed(1);
+
+    var cls = "bandcell";
+    if (contrib > -3.5) cls += " hot";        // 主导频带
+    else if (bandLevel < 30) cls += " low";
+    cell.className = cls;
+  }
+}
+
+/* ---------- 基线校准 ---------- */
+var baselineArmed = false;   // 已点「捕捉」，正在收集样本
+var baselineUntil = 0;
+
+function startBaselineCapture() {
+  if (!running) { showErr("请先点「开始测量」，再捕捉基线。"); return; }
+  baselineArmed = true;
+  baselineSamples = [];
+  baselineUntil = performance.now() + 3000;   // 采 3 秒
+  if (el.baselineTxt) el.baselineTxt.textContent = "采集中… 保持安静 3 秒";
+}
+
+function finishBaselineCapture() {
+  baselineArmed = false;
+  if (baselineSamples.length === 0) {
+    if (el.baselineTxt) el.baselineTxt.textContent = "采集失败，请重试";
+    return;
+  }
+  // 用能量平均（Leq 方式）而不是算术平均
+  var sum = 0;
+  for (var i = 0; i < baselineSamples.length; i++) sum += Math.pow(10, baselineSamples[i] / 10);
+  baselineDb = 10 * Math.log10(sum / baselineSamples.length);
+  if (el.baselineTxt) {
+    el.baselineTxt.innerHTML = "基线 <b>" + baselineDb.toFixed(1) + " dB(A)</b>";
+  }
+}
+
+function clearBaseline() {
+  baselineDb = null;
+  baselineSamples = [];
+  baselineArmed = false;
+  if (el.baselineTxt) el.baselineTxt.textContent = "未设置基线";
+  if (el.delta) el.delta.textContent = "";
+}
+
+/* ---------- CSV 导出 ---------- */
+function download(name, text) {
+  try {
+    var blob = new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    return true;
+  } catch (e) {
+    showErr("导出失败：" + e.message);
+    return false;
+  }
+}
+
+function stamp() {
+  var d = new Date();
+  function p(n) { return n < 10 ? "0" + n : "" + n; }
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" +
+         p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+
+function exportCsv() {
+  if (leqN === 0) { showErr("还没有测量数据，先点「开始测量」。"); return; }
+  var lines = [];
+  lines.push("metric,value,unit");
+  var leq = 10 * Math.log10(leqSum / leqN);
+  lines.push("Leq," + leq.toFixed(2) + ",dB(A)");
+  lines.push("Lmax," + (isFinite(maxDb) ? maxDb.toFixed(2) : "") + ",dB(A)");
+  lines.push("Lmin," + (isFinite(minDb) ? minDb.toFixed(2) : "") + ",dB(A)");
+  lines.push("duration_s," + Math.floor((performance.now() - startedAt) / 1000) + ",s");
+  lines.push("sample_rate," + (ctx ? Math.round(ctx.sampleRate) : "") + ",Hz");
+  lines.push("baseline," + (baselineDb === null ? "" : baselineDb.toFixed(2)) + ",dB(A)");
+  lines.push("");
+  lines.push("freq_hz,level_db");
+  for (var i = 0; i < NB; i++) {
+    var cell = $("bc" + i);
+    var v = cell ? cell.querySelector("b").textContent.replace("dB", "") : "--";
+    lines.push(BANDS[i] + "," + v);
+  }
+  lines.push("");
+  lines.push("time_s,leq_db");
+  for (var k = 0; k < leqHist.length; k++) lines.push(leqHist[k].t + "," + leqHist[k].v.toFixed(2));
+
+  if (download("noise-" + stamp() + ".csv", lines.join("\n"))) {
+    showErr(""); // 清除错误
+    el.err.classList.remove("on");
+  }
+}
+
+function exportLeqCsv() {
+  if (leqHist.length === 0) { showErr("还没有 Leq 数据。"); return; }
+  var lines = ["time_s,leq_db(A)"];
+  for (var k = 0; k < leqHist.length; k++) lines.push(leqHist[k].t + "," + leqHist[k].v.toFixed(2));
+  download("noise-leq-" + stamp() + ".csv", lines.join("\n"));
 }
 
 /* ---------------- 重置 ---------------- */
@@ -887,6 +1454,7 @@ function reset() {
   peakDb = -Infinity; leqSum = 0; leqN = 0;
   maxDb = -Infinity; minDb = Infinity; holdPeak = -Infinity;
   smDb = smPeak = smRms = smFreq = smCrest = 0;
+  leqHist = []; leqAccum = 0; leqAccumN = 0; lastHistAt = 0;
   startedAt = performance.now();
   el.sLeq.textContent = "-- dB";
   el.sMax.textContent = "-- dB";
@@ -898,8 +1466,10 @@ function reset() {
   el.mRms.innerHTML = "--<em>dB</em>";
   el.mFreq.innerHTML = "--<em>Hz</em>";
   el.mCrest.innerHTML = "--<em>dB</em>";
-  el.vfill.style.height = "0%";
-  el.peakline.style.bottom = "0%";
+  el.vfill.style.width = "0%";
+  el.peakline.style.left = "0%";
+  if (el.delta) el.delta.textContent = "";
+  if (activeTab === "stat") drawLeq();
 }
 
 /* ---------------- 初始化 ---------------- */
@@ -908,15 +1478,39 @@ el.btnStart.addEventListener("click", function () {
 });
 el.btnReset.addEventListener("click", reset);
 
-// 首次布局
-window.addEventListener("load", function () {
+if (el.btnBaseline) {
+  el.btnBaseline.addEventListener("click", function () {
+    if (baselineArmed) return;
+    startBaselineCapture();
+  });
+}
+if (el.btnCsv) {
+  el.btnCsv.addEventListener("click", exportCsv);
+}
+if (el.btnCsvLeq) {
+  el.btnCsvLeq.addEventListener("click", exportLeqCsv);
+}
+
+// 页面从后台回来时，rAF 恢复，重适一次画布（尺寸可能随旋转变了）
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) { fitCanvas(); }
+});
+
+function boot() {
   fitCanvas();
   initSources();
+  buildBandGrid();
   drawIdle();
-});
-fitCanvas();
-initSources();
-drawIdle();
+  if (el.bandGrid) {
+    for (var i = 0; i < NB; i++) {
+      var cell = $("bc" + i);
+      if (cell) { cell.querySelector("b").innerHTML = "--"; }
+    }
+  }
+  if (el.baselineTxt) el.baselineTxt.textContent = "未设置基线";
+}
+window.addEventListener("load", function () { boot(); setTimeout(fitCanvas, 200); });
+boot();
 
 })();
 
