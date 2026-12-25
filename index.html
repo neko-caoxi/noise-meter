@@ -7,16 +7,21 @@
 <title>设备噪声检测 · Noise Meter</title>
 <style>
 :root{
-  --bg:#06080d; --panel:#0c1119; --panel2:#101825; --line:#1a2534; --line2:#26364b;
-  --txt:#d8e8f8; --dim:#6b839d; --dimmer:#3f5270;
+  --bg:#05070c; --panel:#0b1018; --panel2:#111a27; --line:rgba(255,255,255,.07);
+  --line2:rgba(255,255,255,.13);
+  --txt:#dbe9f8; --dim:#7089a3; --dimmer:#44586f;
   --cyan:#2dd4ef; --green:#34d399; --amber:#fbbf24; --red:#fb6b6b; --violet:#a78bfa;
   --mono:"SFMono-Regular",Menlo,Consolas,"Roboto Mono","DejaVu Sans Mono",monospace;
-  --r:14px;
+  --r:16px;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overscroll-behavior:none}
 body{
-  background:var(--bg);
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(45,212,239,.07) 0%, transparent 55%),
+    radial-gradient(90% 50% at 50% 110%, rgba(120,90,220,.05) 0%, transparent 60%),
+    var(--bg);
   color:var(--txt);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased;
@@ -26,21 +31,23 @@ body{
 /* ============ 布局：整屏 flex，不滚动 ============ */
 .shell{
   height:100dvh; height:100vh;
-  max-width:1180px;margin:0 auto;
-  padding:calc(env(safe-area-inset-top) + 8px) 10px calc(env(safe-area-inset-bottom) + 8px);
-  display:flex;flex-direction:column;gap:8px;
+  max-width:1120px;margin:0 auto;
+  padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 10px);
+  display:flex;flex-direction:column;gap:10px;
 }
 
 /* ---------- 顶栏 ---------- */
 .top{display:flex;align-items:center;gap:10px;flex:none}
-.logo{width:30px;height:30px;flex:none;border-radius:9px;border:1px solid var(--line2);
-  background:linear-gradient(150deg,#10263a,#0a1219);display:grid;place-items:center}
+.logo{width:32px;height:32px;flex:none;border-radius:10px;border:1px solid var(--line2);
+  background:linear-gradient(150deg,#122a3f,#0a1219);display:grid;place-items:center;
+  box-shadow:0 2px 10px rgba(45,212,239,.12)}
 .logo i{display:block;width:13px;height:13px;border-radius:50%;border:1.5px solid var(--cyan);
   box-shadow:0 0 10px rgba(45,212,239,.55) inset}
 .title b{display:block;font-size:14px;letter-spacing:.05em;font-weight:600;white-space:nowrap}
-.title small{display:block;font-size:8.5px;letter-spacing:.16em;color:var(--dimmer);font-family:var(--mono)}
+.title small{display:block;font-size:8.5px;letter-spacing:.15em;color:var(--dimmer);font-family:var(--mono)}
 .status{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.08em;
-  color:var(--dim);font-family:var(--mono);white-space:nowrap}
+  color:var(--dim);font-family:var(--mono);white-space:nowrap;
+  padding:5px 10px;border-radius:999px;border:1px solid var(--line2);background:rgba(11,16,24,.7)}
 .dot{width:6px;height:6px;border-radius:50%;background:#2b3a4d;flex:none}
 .dot.live{background:var(--green);box-shadow:0 0 9px var(--green);animation:pulse 1.5s infinite}
 .dot.err{background:var(--red);box-shadow:0 0 9px var(--red)}
@@ -49,18 +56,22 @@ body{
 /* ---------- 主读数（常驻，所有 tab 可见） ---------- */
 .hero{
   flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;
-  padding:12px 14px;border-radius:var(--r);
-  background:linear-gradient(160deg,#101c2b 0%,var(--panel) 60%);
-  border:1px solid var(--line);position:relative;overflow:hidden;
+  padding:14px 16px;border-radius:var(--r);
+  background:linear-gradient(150deg,#132034 0%,#0d1521 45%,var(--panel) 100%);
+  border:1px solid var(--line2);position:relative;overflow:hidden;
+  box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.05);
 }
 .hero::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:repeating-linear-gradient(180deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px)}
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.014) 0 1px,transparent 1px 3px)}
+.hero::before{content:"";position:absolute;top:-60px;right:-40px;width:180px;height:180px;
+  border-radius:50%;background:radial-gradient(circle,rgba(45,212,239,.14) 0%,transparent 70%);
+  pointer-events:none}
 .hero>*{position:relative;z-index:1}
 .reading{display:flex;align-items:baseline;gap:8px;min-width:0}
 .reading b{font-family:var(--mono);font-size:clamp(38px,10vw,54px);line-height:1;letter-spacing:-.04em;
   font-weight:600;font-variant-numeric:tabular-nums;color:#eef8ff;white-space:nowrap}
 .reading span{font-size:11px;color:var(--dim);font-family:var(--mono);white-space:nowrap}
-.hero-sub{display:flex;align-items:center;gap:8px;margin-top:7px;flex-wrap:wrap}
+.hero-sub{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
 .zone{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
   font-size:10.5px;font-weight:600;letter-spacing:.04em;border:1px solid;font-family:var(--mono)}
 .zone i{width:5px;height:5px;border-radius:50%;background:currentColor;display:block}
@@ -82,23 +93,25 @@ body{
   color:var(--dimmer);font-family:var(--mono)}
 
 /* ---------- 页签 ---------- */
-.tabs{flex:none;display:flex;gap:4px;padding:3px;border-radius:11px;background:#0a1119;border:1px solid var(--line)}
+.tabs{flex:none;display:flex;gap:4px;padding:4px;border-radius:13px;background:rgba(10,17,25,.85);
+  border:1px solid var(--line);box-shadow:0 2px 12px rgba(0,0,0,.25)}
 .tabs button{
-  flex:1;padding:8px 4px;border:0;border-radius:8px;background:transparent;color:var(--dim);
-  font-size:11.5px;font-family:var(--mono);letter-spacing:.04em;cursor:pointer;transition:.16s;
+  flex:1;padding:9px 4px;border:0;border-radius:9px;background:transparent;color:var(--dim);
+  font-size:11.5px;font-family:var(--mono);letter-spacing:.04em;cursor:pointer;transition:.18s;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;
 }
-.tabs button.on{background:linear-gradient(180deg,#15283c,#101d2b);color:#9fe9f8;
-  box-shadow:0 1px 0 rgba(45,212,239,.25) inset,0 2px 10px rgba(0,0,0,.4)}
+.tabs button.on{background:linear-gradient(180deg,#17304a,#101d2b);color:#9fe9f8;
+  box-shadow:0 1px 0 rgba(45,212,239,.3) inset,0 2px 10px rgba(0,0,0,.4)}
 .tabs button:active{transform:scale(.97)}
 
 /* ---------- 页签内容区 ---------- */
 .panels{flex:1;min-height:0;position:relative}
-.panel{position:absolute;inset:0;display:none;flex-direction:column;gap:8px;overflow:hidden}
+.panel{position:absolute;inset:0;display:none;flex-direction:column;gap:10px;overflow:hidden}
 .panel.on{display:flex}
 .panel.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px}
 
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:11px 12px;position:relative}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;
+  position:relative;box-shadow:var(--shadow)}
 .card.grow{flex:1;min-height:0;display:flex;flex-direction:column}
 .label{font-size:9.5px;letter-spacing:.15em;color:var(--dim);font-family:var(--mono);
   display:flex;align-items:center;gap:7px;flex:none}
@@ -107,8 +120,9 @@ body{
   letter-spacing:.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* ---------- 指标小格 ---------- */
-.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;flex:none}
-.m{padding:8px 9px;border:1px solid var(--line);border-radius:10px;background:#080e16;min-width:0}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex:none}
+.m{padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:#080e16;min-width:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
 .m u{display:block;font-size:8.5px;letter-spacing:.11em;color:var(--dim);text-decoration:none;
   font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .m b{display:block;font-family:var(--mono);font-size:17px;font-weight:600;
@@ -117,21 +131,30 @@ body{
 .m b em{font-size:9px;font-style:normal;color:var(--dim);margin-left:1px;font-weight:400}
 
 /* ---------- 画布 ---------- */
-.canvaswrap{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;
-  background:#070b11;flex:1;min-height:90px}
+.canvaswrap{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  background:#070b11;flex:1;min-height:90px;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
 canvas{display:block;width:100%;height:100%}
 #spec{min-height:150px}
 .wavebox{min-height:64px}
+/* 待机引导层 */
+.idleover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:8px;pointer-events:none;transition:opacity .25s}
+.idleover.hide{opacity:0}
+.idleover .idot{width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(45,212,239,.4);
+  display:grid;place-items:center;margin-bottom:2px}
+.idleover .idot::after{content:"";width:12px;height:12px;border-radius:50%;background:var(--cyan);
+  box-shadow:0 0 14px rgba(45,212,239,.7)}
+.idleover b{font-size:12.5px;color:#9fe9f8;font-family:var(--mono);letter-spacing:.06em}
+.idleover span{font-size:10.5px;color:var(--dimmer);font-family:var(--mono)}
 #leq{min-height:110px}
 /* 实时页声源卡：固定行高，卡片自身不拉伸 */
 .srccard .src{display:flex;flex-direction:column;flex:none}
 .srccard .srcrow{flex:none;min-height:46px;max-height:46px;align-items:center}
 
-
 /* ---------- chips ---------- */
 .chips{display:flex;flex-wrap:nowrap;gap:6px;flex:none;overflow-x:auto;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
+.chip{display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;
   border:1px solid var(--line2);background:#0a121c;font-size:10.5px;font-family:var(--mono);
   font-variant-numeric:tabular-nums;color:#a8c4dd;white-space:nowrap}
 .chip i{width:5px;height:5px;border-radius:50%;background:var(--cyan);flex:none}
@@ -139,8 +162,8 @@ canvas{display:block;width:100%;height:100%}
 .chip.warn i{background:var(--amber)}
 
 /* ---------- 特征解读 ---------- */
-.insight{flex:none;display:flex;flex-direction:column;gap:9px;margin-top:9px}
-.insight .line{display:flex;align-items:baseline;gap:8px;font-size:11.5px;font-family:var(--mono);line-height:1.45}
+.insight{flex:none;display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.insight .line{display:flex;align-items:baseline;gap:9px;font-size:11.5px;font-family:var(--mono);line-height:1.45}
 .insight .line i{width:6px;height:6px;border-radius:50%;background:var(--cyan);flex:none;
   position:relative;top:-2px}
 .insight .line.warn i{background:var(--amber)}
@@ -168,7 +191,7 @@ canvas{display:block;width:100%;height:100%}
 /* ---------- 倍频程表 ---------- */
 .bands{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px;flex:none;
   align-content:start}
-.bandcell{border:1px solid var(--line);border-radius:7px;background:#080e16;padding:4px 3px;text-align:center}
+.bandcell{border:1px solid var(--line);border-radius:8px;background:#080e16;padding:5px 3px;text-align:center}
 .bandcell u{display:block;font-size:8px;color:var(--dim);font-family:var(--mono);
   text-decoration:none;letter-spacing:0}
 .bandcell b{display:block;font-family:var(--mono);font-size:11px;color:#cfe6fa;
@@ -180,14 +203,14 @@ canvas{display:block;width:100%;height:100%}
 
 /* ---------- 统计键值 ---------- */
 .kv{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;
-  font-family:var(--mono);padding:4px 0;border-bottom:1px dashed rgba(38,54,75,.55)}
+  font-family:var(--mono);padding:5px 0;border-bottom:1px dashed rgba(38,54,75,.55)}
 .kv span{color:var(--dim)}
 .kv b{color:#cfe3f7;font-weight:500;font-variant-numeric:tabular-nums}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;flex:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;flex:none}
 
 /* ---------- 按钮 ---------- */
-.btns{display:flex;gap:8px;flex:none}
-button.act{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line2);background:#0b1622;
+.btns{display:flex;gap:9px;flex:none}
+button.act{flex:1;padding:12px;border-radius:12px;border:1px solid var(--line2);background:#0b1622;
   color:var(--txt);font-size:12.5px;font-family:var(--mono);cursor:pointer;transition:.15s;
   font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button.act:hover:not(:disabled){border-color:var(--cyan);color:#fff}
@@ -197,20 +220,22 @@ button.act.primary{background:linear-gradient(180deg,#0f2a3d,#0a1a28);
   border-color:rgba(45,212,239,.5);color:#9eeaf7}
 button.act.danger{border-color:rgba(251,107,107,.45);color:#ffa2a2;
   background:linear-gradient(180deg,#241113,#170b0e)}
-button.act.ghost{border-color:var(--line);color:var(--dim);flex:0 0 auto;padding:11px 14px}
+button.act.ghost{border-color:var(--line);color:var(--dim);flex:0 0 auto;padding:12px 14px}
+button.act.paused{background:linear-gradient(180deg,#2a1f0d,#1a1208);
+  border-color:rgba(251,191,36,.45);color:#ffd97d}
 
 /* ---------- 基线提示 ---------- */
-.baseline{display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:10px;
+.baseline{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;
   background:#0a121c;border:1px solid var(--line);font-size:11px;font-family:var(--mono);
   color:var(--dim);flex:none}
 .baseline b{color:var(--cyan);font-weight:600}
-.baseline button{margin-left:auto;padding:5px 10px;border-radius:7px;border:1px solid var(--line2);
+.baseline button{margin-left:auto;padding:6px 11px;border-radius:8px;border:1px solid var(--line2);
   background:#0d1a28;color:#9ecdde;font-size:10.5px;font-family:var(--mono);cursor:pointer;white-space:nowrap}
 .baseline button:active{transform:scale(.96)}
 
 /* ---------- 错误条 ---------- */
-.err{margin-bottom:2px;padding:9px 12px;border:1px solid rgba(251,107,107,.4);
-  background:rgba(251,107,107,.08);border-radius:10px;font-size:11.5px;color:#ffb1b1;
+.err{margin-bottom:2px;padding:10px 13px;border:1px solid rgba(251,107,107,.4);
+  background:rgba(251,107,107,.08);border-radius:12px;font-size:11.5px;color:#ffb1b1;
   line-height:1.55;display:none;flex:none}
 .err.on{display:block}
 
@@ -226,21 +251,23 @@ details[open] .doc{display:block;margin-top:7px;font-size:11px;color:#8fa9c4;lin
 .doc code{font-family:var(--mono);font-size:10px;color:var(--cyan);background:#0a1520;padding:1px 5px;border-radius:4px}
 .doc b{color:#bcd6ee}
 
-/* ============ 平板/横屏：左右分栏 ============ */
+/* ============ 平板/横屏 ============ */
 @media (min-width:700px){
-  .shell{padding-left:14px;padding-right:14px;gap:10px}
-  .hero{padding:14px 16px}
-  .reading b{font-size:56px}
-  .metrics{grid-template-columns:repeat(4,1fr);gap:9px}
-  .srcrow{grid-template-columns:128px minmax(0,1fr) 46px}
-  .bands{grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
-  .tabs button{font-size:12px;padding:9px}
+  .shell{padding-left:22px;padding-right:22px;gap:12px}
+  .hero{padding:16px 18px}
+  .reading b{font-size:58px}
+  .metrics{grid-template-columns:repeat(4,1fr);gap:10px}
+  .srcrow{grid-template-columns:132px minmax(0,1fr) 46px}
+  .bands{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:7px}
+  .tabs button{font-size:12px;padding:10px}
+  .card{padding:15px 16px}
 }
 @media (max-width:360px){
   .reading b{font-size:36px}
   .metrics{grid-template-columns:repeat(2,1fr)}
   .srcrow{grid-template-columns:86px minmax(0,1fr) 36px}
 }
+
 </style>
 </head>
 <body>
@@ -289,7 +316,14 @@ details[open] .doc{display:block;margin-top:7px;font-size:11px;color:#8fa9c4;lin
         <div class="m"><u>CREST 峰值因数</u><b id="mCrest">--<em>dB</em></b></div>
       </div>
       <div class="chips" id="chipRow"></div>
-      <div class="canvaswrap wavebox" style="flex:1"><canvas id="wave"></canvas></div>
+      <div class="canvaswrap wavebox" style="flex:1">
+        <canvas id="wave"></canvas>
+        <div class="idleover" id="idleOver">
+          <div class="idot"></div>
+          <b>未在测量</b>
+          <span>点击下方「开始测量」启动麦克风</span>
+        </div>
+      </div>
       <div class="card srccard" style="flex:none;padding:9px 11px">
         <div class="label">当前主要声源</div>
         <div class="src" id="srcMini" style="margin-top:6px"></div>
@@ -371,8 +405,9 @@ details[open] .doc{display:block;margin-top:7px;font-size:11px;color:#8fa9c4;lin
 
   </div>
 
-  <div class="btns">
+  <div class="btns" id="btns">
     <button id="btnStart" class="act primary">▶ 开始测量</button>
+    <button id="btnPause" class="act" disabled>⏸ 暂停</button>
     <button id="btnReset" class="act" disabled>↺ 清零</button>
   </div>
 
@@ -393,10 +428,11 @@ var el = {
   mPeak: $("mPeak"), mRms: $("mRms"), mFreq: $("mFreq"), mCrest: $("mCrest"),
   spec: $("spec"), wave: $("wave"), leq: $("leq"),
   fv: $("fv"), chipRow: $("chipRow"), srcList: $("srcList"), srcMini: $("srcMini"),
+  idleOver: $("idleOver"),
   srcTop: $("srcTop"), leqNow: $("leqNow"), bandGrid: $("bandGrid"),
   sLeq: $("sLeq"), sMax: $("sMax"), sMin: $("sMin"), sDur: $("sDur"),
   sRate: $("sRate"), sFft: $("sFft"),
-  btnStart: $("btnStart"), btnReset: $("btnReset"), btnCsv: $("btnCsv"),
+  btnStart: $("btnStart"), btnPause: $("btnPause"), btnReset: $("btnReset"), btnCsv: $("btnCsv"),
   btnCsvLeq: $("btnCsvLeq"), btnBaseline: $("btnBaseline"),
   baselineBox: $("baselineBox"), baselineTxt: $("baselineTxt")
 };
@@ -412,7 +448,7 @@ var DB_MIN = 40, DB_MAX = 120;   // 竖条量程
 
 /* ---------------- 状态 ---------------- */
 var ctx = null, analyser = null, stream = null, srcNode = null;
-var running = false, startedAt = 0;
+var running = false, paused = false, startedAt = 0;
 var freqBuf = null, timeBuf = null;
 var bandGain = null, bandSpan = null, bandSmoothed = null;
 
@@ -432,6 +468,9 @@ var lastHistAt = 0;
 
 /* 当前页签 */
 var activeTab = "live";
+
+/* 本次启动是否来自「打开页面自动开始」——失败时的提示措辞不同 */
+var autoStarting = false;
 
 /* ---------------- 画布 ---------------- */
 var specCv = el.spec, waveCv = el.wave, leqCv = el.leq;
@@ -615,7 +654,8 @@ function setStatus(text, cls) {
   el.dot.className = "dot" + (cls ? " " + cls : "");
 }
 
-function start() {
+function start(isAuto) {
+  if (!isAuto) autoStarting = false;   // 手动点击 → 不再按「自动启动」措辞提示
   hideErr();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     if (location.protocol === "file:") {
@@ -666,23 +706,26 @@ function start() {
     smDb = smPeak = smRms = smFreq = smCrest = 0;
     leqHist = []; leqAccum = 0; leqAccumN = 0; lastHistAt = 0;
 
-    el.btnStart.textContent = "■ 停止测量";
-    el.btnStart.classList.remove("primary");
-    el.btnStart.classList.add("danger");
-    el.btnStart.disabled = false;
-    el.btnReset.disabled = false;
     el.sFft.textContent = analyser.fftSize;
     el.sRate.textContent = Math.round(ctx.sampleRate) + " Hz";
+    hideErr();
     setStatus("监测中", "live");
+    syncButtons();
 
     fitCanvas();
     startLoop();
   }).catch(function (e) {
-    el.btnStart.disabled = false;
+    var wasAuto = autoStarting;
+    autoStarting = false;
+    syncButtons();
     setStatus("待机");
     var m = String(e && e.name || e);
     if (m === "NotAllowedError" || m === "SecurityError") {
-      showErr("麦克风权限被拒绝。请在浏览器设置中允许本站使用麦克风后重试。");
+      if (wasAuto) {
+        showErr("自动启动被浏览器拦下了（它要求先点一下页面）。点下面的「开始测量」即可。");
+      } else {
+        showErr("麦克风权限被拒绝。请在浏览器地址栏的站点设置里允许麦克风，然后重试。");
+      }
     } else if (m === "NotFoundError") {
       showErr("未找到可用的麦克风输入设备。");
     } else if (m === "NotReadableError") {
@@ -695,16 +738,73 @@ function start() {
 
 function stop() {
   running = false;
+  paused = false;
   stopLoop();
   if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
   if (ctx) { ctx.close(); ctx = null; }
   analyser = null; srcNode = null;
 
-  el.btnStart.textContent = "▶ 开始测量";
-  el.btnStart.classList.add("primary");
-  el.btnStart.classList.remove("danger");
   setStatus("已停止");
   drawIdle();
+  syncButtons();
+}
+
+/* 按钮状态机：
+   idle  → 只有「开始测量」
+   live  → 「暂停」+「清零」
+   paused→ 「继续」+「清零」 */
+function syncButtons() {
+  if (!el.btnStart) return;
+  var idle = !running;
+  el.btnStart.style.display = idle ? "" : "none";
+  if (idle) {
+    el.btnStart.textContent = "▶ 开始测量";
+    el.btnStart.className = "act primary";
+    el.btnStart.disabled = false;
+  }
+  if (el.btnPause) {
+    el.btnPause.style.display = idle ? "none" : "";
+    el.btnPause.textContent = paused ? "▶ 继续" : "⏸ 暂停";
+    el.btnPause.className = "act" + (paused ? " paused" : "");
+    el.btnPause.disabled = idle;
+  }
+  if (el.btnReset) el.btnReset.disabled = idle;
+
+  // 待机引导层：在测量时隐藏
+  if (el.idleOver) {
+    el.idleOver.classList.toggle("hide", !idle);
+  }
+}
+
+function pause() {
+  if (!running || paused) return;
+  paused = true;
+  setStatus("已暂停");
+  syncButtons();
+  // 暂停后 loop 不再重绘，这里补一帧，把最后一瞬的画面留在屏上
+  redrawCurrent();
+}
+
+/* 按当前页签重绘一次（暂停/恢复/切页签都会用到） */
+function redrawCurrent() {
+  if (activeTab === "spec") { drawSpectrum(getLastSpectrum(), smFreq); }
+  else if (activeTab === "live") { drawWave(); }
+  else if (activeTab === "stat") { drawLeq(); }
+}
+
+/* 最近一次绘制用的平滑频带，供暂停时重绘 */
+var lastDisp = null;
+function getLastSpectrum() {
+  return lastDisp || new Float32Array(NB);
+}
+
+function resume() {
+  if (!running || !paused) return;
+  paused = false;
+  lastFrame = 0;           // 重新计时，避免 dt 跳变
+  lastUiUpdate = 0;
+  setStatus("监测中", "live");
+  syncButtons();
 }
 
 /* ---------------- 工具 ---------------- */
@@ -891,6 +991,7 @@ function stopLoop() {
 function loop(ts) {
   if (!running) return;
   if (!document.hidden) rafId = requestAnimationFrame(loop);
+  if (paused) return;   // 暂停：不再采样、不推进统计
 
   var now = ts || performance.now();
   if (now - lastFrame < 16) return;
@@ -1007,6 +1108,7 @@ function loop(ts) {
   }
 
   /* ---- 绘制（只画当前可见的页签，省性能） ---- */
+  lastDisp = disp;
   if (activeTab === "spec") drawSpectrum(disp, smFreq);
   else if (activeTab === "live") drawWave();
   else if (activeTab === "stat") drawLeq();
@@ -1469,14 +1571,57 @@ function reset() {
   el.vfill.style.width = "0%";
   el.peakline.style.left = "0%";
   if (el.delta) el.delta.textContent = "";
+
+  // 声源条 / 迷你声源条
+  var rows = document.querySelectorAll(".srcrow");
+  for (var i = 0; i < rows.length; i++) {
+    rows[i].querySelector(".bar i").style.width = "0%";
+    rows[i].querySelector(".val").textContent = "0%";
+    rows[i].className = "srcrow idle";
+  }
+  // chips
+  if (el.chipRow) el.chipRow.innerHTML = "";
+  // 频带表
+  for (var j = 0; j < NB; j++) {
+    var cell = $("bc" + j);
+    if (cell) { cell.querySelector("b").textContent = "--"; cell.className = "bandcell low"; }
+  }
+  // 特征解读
+  if ($("insight")) $("insight").innerHTML = "";
+  // 频率读数
+  if (el.fv) el.fv.textContent = "F = 0 Hz";
+  if (el.leqNow) el.leqNow.textContent = "-- dB";
+  if (el.srcTop) el.srcTop.textContent = "";
+
+  // 画布清空
+  lastDisp = null;
+  if (waveCtx) waveCtx.clearRect(0, 0, waveW || 0, waveH || 0);
   if (activeTab === "stat") drawLeq();
+  if (activeTab === "spec") drawSpectrum(new Float32Array(NB), 0);
+
+  syncButtons();
 }
 
 /* ---------------- 初始化 ---------------- */
 el.btnStart.addEventListener("click", function () {
   if (running) stop(); else start();
 });
-el.btnReset.addEventListener("click", reset);
+
+if (el.btnPause) {
+  el.btnPause.addEventListener("click", function () {
+    if (!running) return;
+    if (paused) resume(); else pause();
+  });
+}
+
+if (el.btnReset) {
+  el.btnReset.addEventListener("click", function () {
+    // 终止并清空：释放麦克风，回到待机
+    if (running) stop();
+    reset();
+    setStatus("待机");
+  });
+}
 
 if (el.btnBaseline) {
   el.btnBaseline.addEventListener("click", function () {
@@ -1493,7 +1638,11 @@ if (el.btnCsvLeq) {
 
 // 页面从后台回来时，rAF 恢复，重适一次画布（尺寸可能随旋转变了）
 document.addEventListener("visibilitychange", function () {
-  if (!document.hidden) { fitCanvas(); }
+  if (!document.hidden) {
+    fitCanvas();
+    // 后台期间若仍处于「监测中」，恢复后重置计时避免 dt 跳变
+    if (running) { lastFrame = 0; lastUiUpdate = 0; }
+  }
 });
 
 function boot() {
@@ -1508,8 +1657,22 @@ function boot() {
     }
   }
   if (el.baselineTxt) el.baselineTxt.textContent = "未设置基线";
+  syncButtons();
 }
-window.addEventListener("load", function () { boot(); setTimeout(fitCanvas, 200); });
+
+/* 打开页面即自动开始测量（需要浏览器允许麦克风）。
+   浏览器要求「用户手势」才能启动音频时，这次会自动失败并提示点击开始。 */
+function autoStart() {
+  if (running) return;
+  start(true);
+}
+
+window.addEventListener("load", function () {
+  boot();
+  setTimeout(fitCanvas, 200);
+  // 给浏览器一点时间完成首帧渲染，再自动拉起麦克风
+  setTimeout(autoStart, 350);
+});
 boot();
 
 })();
